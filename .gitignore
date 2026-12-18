@@ -1,5 +1,5 @@
-- __pycache__/
-- *.pyc
-- .env
-- staticfiles/
-- media/
+__pycache__/
+*.pyc
+.env
+staticfiles/
+media/
