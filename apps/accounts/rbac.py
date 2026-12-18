@@ -5,7 +5,7 @@ API :
   - ``require(user, code, obj=None)``              : lève ``PermissionDenied`` (à utiliser dans les services et API).
   - ``scope_queryset(user, code, qs, entity=..., department=..., employee=...)`` : restreint un queryset au périmètre.
 
-Un objet expose son contexte via ``get_rbac_context()`` → ``{"entity_id", "department_id", "employee_id", "user_id"}``.
+Un objet expose son contexte via ``get_rbac_context()`` → ``{"entity_id" | "entity_ids", "department_id", "employee_id", "user_id"}``.
 Règle par défaut : DENY. Le rôle SA n'a aucun passe-droit : seules ses permissions comptent (séparation des tâches).
 """
 from dataclasses import dataclass
@@ -95,7 +95,10 @@ def _match(grant, ctx, user):
     if grant.scope_type == "global" or ctx.get("unscoped"):
         return True  # donnée de référence (clients…) : toute attribution de la permission suffit
     if grant.scope_type == "entity":
-        return ctx.get("entity_id") is not None and ctx["entity_id"] == grant.entity_id
+        ids = set(ctx.get("entity_ids") or ())
+        if ctx.get("entity_id") is not None:
+            ids.add(ctx["entity_id"])
+        return grant.entity_id in ids
     if grant.scope_type == "department":
         dept = ctx.get("department_id")
         return dept is not None and dept in department_subtree_ids(grant.department_id)
@@ -146,7 +149,9 @@ def scope_queryset(user, code, qs, *, entity=None, department=None, employee=Non
         if g.scope_type == "global":
             return qs
         if g.scope_type == "entity" and entity:
-            q |= Q(**{entity: g.entity_id})
+            # ``entity`` peut être un chemin ou un tuple de chemins (objet rattaché à plusieurs entités)
+            for path in ((entity,) if isinstance(entity, str) else entity):
+                q |= Q(**{path: g.entity_id})
         elif g.scope_type == "department" and department:
             q |= Q(**{f"{department}__in": department_subtree_ids(g.department_id)})
         elif g.scope_type == "team" and employee:

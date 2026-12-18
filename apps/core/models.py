@@ -252,3 +252,24 @@ class Sequence(models.Model):
             seq.last_value += 1
             seq.save(update_fields=["last_value"])
             return seq.last_value
+
+
+class GlobalParameter(BaseModel):
+    """Paramètre de configuration modifiable sans toucher au code (délais d'alerte, etc.).
+
+    Les valeurs sont stockées en texte ; ``apps.core.params`` fournit les accès typés avec valeur par défaut.
+    Ne contient PAS les paramètres légaux de paie (cotisations, barèmes) : ils ont leur propre modèle daté.
+    """
+
+    key = models.CharField("clé", max_length=100, unique=True)
+    value = models.CharField("valeur", max_length=500)
+    description = models.CharField(max_length=300, blank=True)
+
+    history = HistoricalRecords()
+
+    class Meta:
+        ordering = ["key"]
+        verbose_name = "paramètre"
+
+    def __str__(self):
+        return f"{self.key} = {self.value}"

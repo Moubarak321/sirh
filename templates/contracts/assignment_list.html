@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Affectations — SIRH ESA{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3"><h1 class="h3 mb-0">Affectations</h1>
+  {% if can_create %}<a class="btn btn-primary" href="{% url 'contracts:assignment_create' %}"><i class="bi bi-plus-lg"></i> Nouvelle affectation</a>{% endif %}</div>
+<form class="row g-2 mb-3" method="get">
+  <div class="col-md-3"><input class="form-control" type="search" name="q" placeholder="Nom, mission…" value="{{ filters.q }}"></div>
+  <div class="col-md-2"><select class="form-select" name="scope"><option value="current" {% if filters.scope != 'all' %}selected{% endif %}>En cours</option><option value="all" {% if filters.scope == 'all' %}selected{% endif %}>Historique complet</option></select></div>
+  <div class="col-md-3"><select class="form-select" name="nature"><option value="">Toutes natures</option>{% for v, l in natures %}<option value="{{ v }}" {% if filters.nature == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+  <div class="col-md-3"><select class="form-select" name="client"><option value="">Tous clients</option>{% for c in clients %}<option value="{{ c.pk }}" {% if filters.client == c.pk|stringformat:"s" %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></div>
+  <div class="col-md-1"><button class="btn btn-outline-secondary w-100">Filtrer</button></div>
+</form>
+<table class="table align-middle bg-white border rounded small">
+  <thead><tr><th>Collaborateur</th><th>Affectation</th><th>Période</th><th>Contrat</th><th></th></tr></thead><tbody>
+  {% for a in object_list %}<tr>
+    <td><a href="{% url 'employees:detail' a.employee.pk %}">{{ a.employee.full_name }}</a></td>
+    <td>{% if a.client %}<i class="bi bi-building"></i> {{ a.client.name }}{% else %}{{ a.entity.name }}{% endif %}<div class="text-muted">{{ a.title }}</div></td>
+    <td>{{ a.start_date|date:"d/m/Y" }} → {{ a.end_date|date:"d/m/Y"|default:"en cours" }}</td>
+    <td>{% if a.contract %}<a href="{% url 'contracts:detail' a.contract.pk %}">{{ a.contract.number }}</a>{% else %}—{% endif %}</td>
+    <td class="text-end">{% if can_create and not a.end_date %}<form method="post" action="{% url 'contracts:assignment_end' a.pk %}" class="d-flex gap-1 justify-content-end">{% csrf_token %}<input type="date" name="end_date" class="form-control form-control-sm" style="max-width:150px" required><button class="btn btn-sm btn-outline-secondary">Clôturer</button></form>{% endif %}</td></tr>
+  {% empty %}<tr><td colspan="5" class="text-center text-muted py-4">Aucune affectation.</td></tr>{% endfor %}</tbody></table>
+{% include "partials/_pagination.html" %}
+{% endblock %}

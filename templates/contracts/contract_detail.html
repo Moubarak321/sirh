@@ -1,0 +1,87 @@
+{% extends "base.html" %}{% load ui %}
+{% block title %}{{ object.number }} — SIRH ESA{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-start mb-3">
+  <div><h1 class="h3 mb-0">{{ object.get_contract_type_display }} <span class="mono text-muted fs-6">{{ object.number }}</span></h1>
+    <a href="{% url 'employees:detail' object.employee.pk %}">{{ object.employee.full_name }}</a>
+    <span class="tag {% if is_draft %}warn{% elif object.status == 'ended' or object.status == 'renewed' %}off{% endif %} ms-2">{{ object.get_status_display }}</span></div>
+  <div class="d-flex gap-2">
+    {% if is_draft and can_update %}<a class="btn btn-outline-secondary" href="{% url 'contracts:update' object.pk %}">Modifier</a>{% endif %}
+    {% if is_draft and can_validate %}<form method="post" action="{% url 'contracts:activate' object.pk %}" onsubmit="return confirm('Valider ce contrat ? Il ne sera plus modifiable directement.')">{% csrf_token %}<button class="btn btn-primary">Valider le contrat</button></form>{% endif %}
+    {% if is_draft and can_archive %}<form method="post" action="{% url 'contracts:archive' object.pk %}" onsubmit="return confirm('Archiver ce brouillon ?')">{% csrf_token %}<button class="btn btn-outline-danger">Archiver</button></form>{% endif %}
+  </div>
+</div>
+{% if is_draft %}<div class="alert alert-warning py-2">Brouillon : non encore validé. {% if can_validate %}La validation exige la rémunération (pour les contrats de travail).{% else %}En attente de validation par un profil habilité.{% endif %}</div>{% endif %}
+
+<div class="row g-3 mb-3">
+  <div class="col-lg-7"><div class="card card-body"><dl class="row mb-0 small">
+    <dt class="col-sm-4">Employeur juridique</dt><dd class="col-sm-8">{{ object.legal_employer.name }}</dd>
+    <dt class="col-sm-4">Entité de gestion</dt><dd class="col-sm-8">{{ object.managing_entity.name }}</dd>
+    <dt class="col-sm-4">Client bénéficiaire</dt><dd class="col-sm-8">{% if object.client %}<a href="{% url 'core:client_detail' object.client.pk %}">{{ object.client.name }}</a>{% else %}—{% endif %}</dd>
+    <dt class="col-sm-4">Poste</dt><dd class="col-sm-8">{{ object.position|default:"—" }}</dd>
+    <dt class="col-sm-4">Période</dt><dd class="col-sm-8">{{ object.start_date|date:"d/m/Y" }} → {{ object.end_date|date:"d/m/Y"|default:"sans fin" }}</dd>
+    <dt class="col-sm-4">Fin de période d'essai</dt><dd class="col-sm-8">{{ object.trial_end_date|date:"d/m/Y"|default:"—" }}</dd>
+    {% if object.renews %}<dt class="col-sm-4">Renouvelle</dt><dd class="col-sm-8"><a href="{% url 'contracts:detail' object.renews.pk %}">{{ object.renews.number }}</a></dd>{% endif %}
+    {% for r in renewals %}<dt class="col-sm-4">Renouvelé par</dt><dd class="col-sm-8"><a href="{% url 'contracts:detail' r.pk %}">{{ r.number }}</a></dd>{% endfor %}
+    {% if object.ended_on %}<dt class="col-sm-4">Fin effective</dt><dd class="col-sm-8">{{ object.ended_on|date:"d/m/Y" }} — {{ object.end_reason|default:"—" }}</dd>{% endif %}
+    {% if object.activated_by %}<dt class="col-sm-4">Validé par</dt><dd class="col-sm-8">{{ object.activated_by }} le {{ object.activated_at|date:"d/m/Y H:i" }}</dd>{% endif %}
+    {% if object.notes %}<dt class="col-sm-4">Notes</dt><dd class="col-sm-8">{{ object.notes|linebreaksbr }}</dd>{% endif %}
+  </dl></div></div>
+
+  <div class="col-lg-5"><div class="card h-100"><div class="card-header bg-transparent fw-semibold">Rémunération <i class="bi bi-lock-fill text-warning" title="Donnée sensible"></i></div>
+    {% if can_salary %}
+    <ul class="list-group list-group-flush small">
+      {% for t in salary_terms %}<li class="list-group-item d-flex justify-content-between">
+        <span>{{ t.valid_from|date:"d/m/Y" }} → {% if t.valid_to %}{{ t.valid_to|date:"d/m/Y" }}{% else %}<span class="tag">en cours</span>{% endif %}</span>
+        <span class="mono">{% if t.mode == 'gross' %}{{ t.base_salary|floatformat:0 }} {{ t.currency }} brut{% else %}{{ t.negotiated_net|floatformat:0 }} {{ t.currency }} net négocié{% endif %}</span></li>
+      {% empty %}<li class="list-group-item text-muted">Aucune rémunération saisie.</li>{% endfor %}
+    </ul>
+    {% if is_draft and can_update %}
+    <form method="post" action="{% url 'contracts:salary_add' object.pk %}" class="card-body border-top" novalidate>{% csrf_token %}
+      <div class="row g-2">{% for f in salary_form %}<div class="col-6"><label class="form-label small mb-0" for="{{ f.id_for_label }}">{{ f.label }}</label>{{ f|bs }}</div>{% endfor %}</div>
+      <button class="btn btn-sm btn-primary mt-2">Enregistrer</button></form>{% endif %}
+    {% else %}<div class="card-body text-muted small">Vous n'avez pas l'habilitation pour consulter la rémunération.</div>{% endif %}
+  </div></div>
+</div>
+
+{% if is_open and can_validate %}
+<div class="row g-3 mb-3">
+  <div class="col-lg-6"><div class="card card-body"><h2 class="h6">Avenant</h2>
+    <form method="post" action="{% url 'contracts:amend' object.pk %}" novalidate>{% csrf_token %}
+      <div class="row g-2">{% for f in amendment_form %}<div class="col-md-6"><label class="form-label small mb-0" for="{{ f.id_for_label }}">{{ f.label }}</label>{{ f|bs }}</div>{% endfor %}</div>
+      <p class="small text-muted mt-2 mb-2">Les modifications du contrat prennent effet immédiatement ; seule la rémunération peut être datée dans le futur.</p>
+      <button class="btn btn-sm btn-primary">Enregistrer l'avenant</button></form></div></div>
+  <div class="col-lg-6 d-flex flex-column gap-3">
+    {% if object.end_date and object.status == 'active' %}
+    <div class="card card-body"><h2 class="h6">Renouveler</h2>
+      <form method="post" action="{% url 'contracts:renew' object.pk %}" novalidate>{% csrf_token %}
+        <div class="row g-2">{% for f in renew_form %}<div class="col-md-6"><label class="form-label small mb-0" for="{{ f.id_for_label }}">{{ f.label }}</label>{{ f|bs }}</div>{% endfor %}</div>
+        <p class="small text-muted mt-2 mb-2">Les limites légales de renouvellement des CDD ne sont pas contrôlées par le système.</p>
+        <button class="btn btn-sm btn-primary">Renouveler</button></form></div>{% endif %}
+    <div class="card card-body"><h2 class="h6">Suspendre</h2>
+      <form method="post" action="{% url 'contracts:suspend' object.pk %}" novalidate>{% csrf_token %}
+        <div class="row g-2">{% for f in suspend_form %}{% if f.field.widget.input_type == 'checkbox' %}<div class="col-12"><div class="form-check">{{ f|bs }}<label class="form-check-label" for="{{ f.id_for_label }}">{{ f.label }}</label></div></div>{% else %}<div class="col-md-6"><label class="form-label small mb-0" for="{{ f.id_for_label }}">{{ f.label }}</label>{{ f|bs }}</div>{% endif %}{% endfor %}</div>
+        <button class="btn btn-sm btn-outline-secondary mt-2">Suspendre</button></form></div>
+    <div class="card card-body"><h2 class="h6">Terminer le contrat</h2>
+      <form method="post" action="{% url 'contracts:end' object.pk %}" onsubmit="return confirm('Terminer ce contrat ? La rémunération, les suspensions et affectations liées seront clôturées.')" novalidate>{% csrf_token %}
+        <div class="row g-2">{% for f in end_form %}<div class="col-md-6"><label class="form-label small mb-0" for="{{ f.id_for_label }}">{{ f.label }}</label>{{ f|bs }}</div>{% endfor %}</div>
+        <p class="small text-muted mt-2 mb-2">L'enregistrement de la sortie de l'employé reste une opération distincte (dossier employé).</p>
+        <button class="btn btn-sm btn-outline-danger">Terminer</button></form></div>
+  </div>
+</div>
+{% endif %}
+
+<div class="row g-3">
+  <div class="col-lg-4"><div class="card"><div class="card-header bg-transparent fw-semibold">Avenants</div><ul class="list-group list-group-flush small">
+    {% for a in amendments %}<li class="list-group-item"><strong>{{ a.subject }}</strong> <span class="text-muted">— effet {{ a.effective_date|date:"d/m/Y" }}</span>
+      {% for field, ch in a.changes.items %}<div class="mono">{{ field }} : {% if ch.from or ch.to %}{{ ch.from|default:"∅" }} → {{ ch.to }}{% else %}{{ ch.mode }} dès {{ ch.valid_from }}{% endif %}</div>{% endfor %}</li>
+    {% empty %}<li class="list-group-item text-muted">Aucun avenant.</li>{% endfor %}</ul></div></div>
+  <div class="col-lg-4"><div class="card"><div class="card-header bg-transparent fw-semibold">Suspensions</div><ul class="list-group list-group-flush small">
+    {% for s in suspensions %}<li class="list-group-item d-flex justify-content-between align-items-center"><span>{{ s.start_date|date:"d/m/Y" }} → {{ s.end_date|date:"d/m/Y"|default:"en cours" }}<div class="text-muted">{{ s.reason }}{% if s.is_paid %} · rémunérée{% endif %}</div></span>
+      {% if not s.end_date and can_validate and is_open %}<form method="post" action="{% url 'contracts:suspension_end' object.pk s.pk %}" class="d-flex gap-1">{% csrf_token %}<input type="date" name="end_date" class="form-control form-control-sm" required><button class="btn btn-sm btn-outline-secondary">Clôturer</button></form>{% endif %}</li>
+    {% empty %}<li class="list-group-item text-muted">Aucune suspension.</li>{% endfor %}</ul></div></div>
+  <div class="col-lg-4"><div class="card"><div class="card-header bg-transparent fw-semibold">Affectations liées</div><ul class="list-group list-group-flush small">
+    {% for a in assignments %}<li class="list-group-item">{% if a.client %}{{ a.client.name }}{% else %}{{ a.entity.name }}{% endif %}<div class="text-muted">{{ a.start_date|date:"d/m/Y" }} → {{ a.end_date|date:"d/m/Y"|default:"en cours" }} {{ a.title }}</div></li>
+    {% empty %}<li class="list-group-item text-muted">Aucune affectation liée.</li>{% endfor %}</ul></div></div>
+</div>
+{% endblock %}

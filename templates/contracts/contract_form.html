@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Contrat — SIRH ESA{% endblock %}
+{% block content %}
+<h1 class="h3 mb-3">{% if object %}Modifier le brouillon {{ object.number }}{% else %}Nouveau contrat{% endif %}</h1>
+<form method="post" class="card card-body" novalidate>{% csrf_token %}
+  {% include "partials/_form.html" %}
+  <p class="small text-muted mt-3 mb-0">Le contrat est enregistré en <strong>brouillon</strong>. La rémunération se saisit sur la fiche du contrat, et la validation (passage « en cours ») est réservée aux profils habilités.</p>
+  <div class="mt-3 d-flex gap-2"><button class="btn btn-primary">Enregistrer le brouillon</button>
+    <a class="btn btn-outline-secondary" href="{% if object %}{% url 'contracts:detail' object.pk %}{% else %}{% url 'contracts:list' %}{% endif %}">Annuler</a></div>
+</form>
+{% endblock %}

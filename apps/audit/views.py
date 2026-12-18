@@ -2,6 +2,9 @@ from django.db.models import Q
 from django.utils.dateparse import parse_date
 from django.views.generic import ListView
 
+from django.apps import apps
+
+from apps.accounts import rbac
 from apps.accounts.mixins import RbacRequiredMixin
 
 from .models import AuditLog
@@ -36,8 +39,27 @@ class AuditLogListView(RbacRequiredMixin, ListView):
             return ["audit/_auditlog_table.html"]
         return [self.template_name]
 
+    @staticmethod
+    def _sensitive_fields(model_label):
+        try:
+            return set(getattr(apps.get_model(model_label), "sensitive_audit_fields", ()))
+        except (LookupError, ValueError):
+            return set()
+
+    def _redact(self, entry, allowed):
+        """Les montants de rémunération du journal ne sont lisibles qu'avec ``employees.view_salary`` (séparation des tâches)."""
+        fields = set() if allowed else self._sensitive_fields(entry.model)
+        for side in ("before", "after"):
+            data = getattr(entry, side)
+            if data and fields:
+                data = {k: ("[masqué]" if k in fields else v) for k, v in data.items()}
+            setattr(entry, f"display_{side}", data)
+
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
+        allowed = rbac.has_perm(self.request.user, "employees.view_salary")
+        for entry in ctx["object_list"]:
+            self._redact(entry, allowed)
         ctx["actions"] = AuditLog.Action.choices
         ctx["modules"] = list(AuditLog.objects.order_by().values_list("module", flat=True).distinct())
         ctx["filters"] = self.request.GET

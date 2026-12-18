@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Paramètres — SIRH ESA{% endblock %}
+{% block content %}
+<h1 class="h3 mb-3">Paramètres</h1>
+<p class="text-muted small">Réglages généraux modifiables sans intervention technique. Les modifications sont tracées dans le journal d'audit. Les taux et barèmes légaux de paie ne figurent pas ici : ils ont un référentiel daté dédié (étape 4c).</p>
+<table class="table align-middle bg-white border rounded small">
+  <thead><tr><th>Paramètre</th><th>Description</th><th>Valeur</th></tr></thead><tbody>
+  {% for key, desc, value, default in rows %}<tr><td class="mono">{{ key }}</td><td>{{ desc }}<div class="text-muted">Défaut : {{ default }}</div></td>
+    <td>{% if can_update %}<form method="post" action="{% url 'core:parameter_update' %}" class="d-flex gap-2">{% csrf_token %}<input type="hidden" name="key" value="{{ key }}"><input class="form-control form-control-sm" name="value" value="{{ value }}"><button class="btn btn-sm btn-primary">Enregistrer</button></form>{% else %}<span class="mono">{{ value }}</span>{% endif %}</td></tr>
+  {% endfor %}</tbody></table>
+{% endblock %}

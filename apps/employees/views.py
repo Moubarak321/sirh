@@ -57,6 +57,31 @@ class EmployeeListView(RbacRequiredMixin, ListView):
             qs = qs.filter(status=g["status"])
         if g.get("worker_type"):
             qs = qs.filter(worker_type=g["worker_type"])
+        if g.get("contract_type") or g.get("in_mission") == "1":
+            qs = self._filter_by_contracts(qs, g)
+        return qs
+
+    @staticmethod
+    def _filter_by_contracts(qs, g):
+        """Filtres issus du module contrats (import tardif : ``contracts`` dépend de ``employees``, pas l'inverse)."""
+        import datetime  # noqa: F401
+
+        from django.db.models import Exists, OuterRef, Q
+        from django.utils import timezone
+
+        from apps.contracts.models import Assignment, AssignmentNature, Contract, ContractStatus
+
+        today = timezone.localdate()
+        if g.get("contract_type"):
+            qs = qs.filter(Exists(Contract.objects.filter(
+                employee=OuterRef("pk"), contract_type=g["contract_type"],
+                status__in=[ContractStatus.ACTIVE, ContractStatus.SUSPENDED],
+            )))
+        if g.get("in_mission") == "1":
+            qs = qs.filter(Exists(Assignment.objects.filter(
+                Q(end_date__isnull=True) | Q(end_date__gte=today), employee=OuterRef("pk"),
+                nature=AssignmentNature.CLIENT, start_date__lte=today,
+            )))
         return qs
 
     def get_template_names(self):
@@ -70,11 +95,19 @@ class EmployeeListView(RbacRequiredMixin, ListView):
             entities=rbac.scope_queryset(u, "employees.view", Entity.objects.all(), entity="pk"),
             statuses=EmployeeStatus.choices,
             worker_types=WorkerType.choices,
+            contract_types=self._contract_types(),
             show_archived=self.request.GET.get("archived") == "1",
             can_create=rbac.has_perm(u, "employees.create"),
             can_export=rbac.has_perm(u, "employees.export"),
         )
         return ctx
+
+
+    @staticmethod
+    def _contract_types():
+        from apps.contracts.models import ContractType
+
+        return ContractType.choices
 
 
 class EmployeeDetailView(RbacRequiredMixin, DetailView):
@@ -87,14 +120,22 @@ class EmployeeDetailView(RbacRequiredMixin, DetailView):
         u, emp = self.request.user, self.object
         can_bank = services.can_view_bank(u, emp)
         tab = self.request.GET.get("tab", "identity")
-        if tab not in ("identity", "work", "bank", "emergency", "documents") or (tab == "bank" and not can_bank):
+        can_contracts = rbac.has_perm(u, "contracts.view", emp)
+        if tab not in ("identity", "work", "bank", "emergency", "documents", "contracts") or (tab == "bank" and not can_bank) \
+                or (tab == "contracts" and not can_contracts):
             tab = "identity"
         ctx.update(
-            tab=tab, can_bank=can_bank,
+            tab=tab, can_bank=can_bank, can_contracts=can_contracts,
+            can_manage_contracts=rbac.has_perm(u, "contracts.create", emp),
             can_update=rbac.has_perm(u, "employees.update", emp), can_archive=rbac.has_perm(u, "employees.archive", emp),
             exit_form=ExitForm(), emergency_form=EmergencyContactForm(),
             emergency_contacts=emp.emergency_contacts.all(),
         )
+        if tab == "contracts":
+            from apps.contracts.models import Assignment, Contract
+
+            ctx["contracts"] = Contract.objects.filter(employee=emp).select_related("client", "legal_employer")
+            ctx["assignments"] = Assignment.objects.filter(employee=emp).select_related("client", "entity")
         if tab == "bank":
             ctx["bank_accounts"] = services.bank_accounts_for(u, emp)
             ctx["bank_form"] = BankAccountForm()

@@ -24,4 +24,6 @@ urlpatterns = [
     path("clients/<int:pk>/restaurer/", views.ClientRestoreView.as_view(), name="client_restore"),
     path("clients/<int:pk>/contacts/", views.ClientContactAddView.as_view(), name="client_contact_add"),
     path("clients/<int:pk>/contacts/<int:contact_pk>/retirer/", views.ClientContactArchiveView.as_view(), name="client_contact_archive"),
+    path("parametres/", views.ParameterListView.as_view(), name="parameters"),
+    path("parametres/modifier/", views.ParameterUpdateView.as_view(), name="parameter_update"),
 ]

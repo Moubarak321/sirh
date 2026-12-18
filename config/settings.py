@@ -33,6 +33,7 @@ INSTALLED_APPS = [
     "axes",
     "apps.core",
     "apps.employees",
+    "apps.contracts",
     "apps.accounts",
     "apps.audit",
 ]
@@ -70,20 +71,17 @@ TEMPLATES = [
     },
 ]
 
-# Base de données : PostgreSQL cible (DB_NAME défini) ; SQLite uniquement pour un essai rapide en local.
-if os.environ.get("DB_NAME"):
-    DATABASES = {
-        "default": {
-            "ENGINE": "django.db.backends.postgresql",
-            "NAME": os.environ["DB_NAME"],
-            "USER": os.environ.get("DB_USER", ""),
-            "PASSWORD": os.environ.get("DB_PASSWORD", ""),
-            "HOST": os.environ.get("DB_HOST", "127.0.0.1"),
-            "PORT": os.environ.get("DB_PORT", "5432"),
-        }
+# Base de données : PostgreSQL uniquement (contraintes d'exclusion btree_gist, trigger d'audit).
+DATABASES = {
+    "default": {
+        "ENGINE": "django.db.backends.postgresql",
+        "NAME": os.environ.get("DB_NAME", "sirh_esa"),
+        "USER": os.environ.get("DB_USER", ""),
+        "PASSWORD": os.environ.get("DB_PASSWORD", ""),
+        "HOST": os.environ.get("DB_HOST", "127.0.0.1"),
+        "PORT": os.environ.get("DB_PORT", "5432"),
     }
-else:
-    DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": BASE_DIR / "db.sqlite3"}}
+}
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 AUTH_USER_MODEL = "accounts.User"

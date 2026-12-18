@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Alertes — SIRH ESA{% endblock %}
+{% block content %}
+<h1 class="h3 mb-1">Alertes d'échéance</h1>
+<p class="text-muted small">Fins de période d'essai, de contrat et de mission, dans votre périmètre. Seuils : {% for t in thresholds %}{{ t }}{% if not forloop.last %}, {% endif %}{% endfor %} jours (modifiables dans Paramètres).</p>
+<div class="d-flex gap-2 mb-3 flex-wrap">
+  <a class="btn btn-sm {% if not level %}btn-primary{% else %}btn-outline-secondary{% endif %}" href="?">Toutes ({{ counts.total }})</a>
+  <a class="btn btn-sm {% if level == 'overdue' %}btn-primary{% else %}btn-outline-secondary{% endif %}" href="?level=overdue">Échues ({{ counts.overdue }})</a>
+  <a class="btn btn-sm {% if level == 'critical' %}btn-primary{% else %}btn-outline-secondary{% endif %}" href="?level=critical">Critiques ({{ counts.critical }})</a>
+  <a class="btn btn-sm {% if level == 'warning' %}btn-primary{% else %}btn-outline-secondary{% endif %}" href="?level=warning">À surveiller ({{ counts.warning }})</a>
+  <a class="btn btn-sm {% if level == 'info' %}btn-primary{% else %}btn-outline-secondary{% endif %}" href="?level=info">À anticiper ({{ counts.info }})</a>
+</div>
+<table class="table align-middle bg-white border rounded small">
+  <thead><tr><th>Échéance</th><th>Nature</th><th>Collaborateur</th><th>Détail</th><th></th></tr></thead><tbody>
+  {% for a in alerts %}<tr>
+    <td><span class="tag {% if a.level == 'overdue' or a.level == 'critical' %}warn{% elif a.level == 'info' %}off{% endif %}">{% if a.days_left < 0 %}échu depuis {{ a.days_left|cut:"-" }} j{% elif a.days_left == 0 %}aujourd'hui{% else %}dans {{ a.days_left }} j{% endif %}</span><div class="text-muted">{{ a.date|date:"d/m/Y" }}</div></td>
+    <td>{{ a.label }}</td>
+    <td><a href="{% url 'employees:detail' a.employee.pk %}">{{ a.employee.full_name }}</a></td>
+    <td>{% if a.contract %}{{ a.contract.get_contract_type_display }} {{ a.contract.number }}{% if a.contract.client %} · {{ a.contract.client.name }}{% endif %}{% else %}{{ a.assignment.client.name }} — {{ a.assignment.title }}{% endif %}</td>
+    <td class="text-end">{% if a.contract %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'contracts:detail' a.contract.pk %}">Ouvrir</a>{% endif %}</td></tr>
+  {% empty %}<tr><td colspan="5" class="text-center text-muted py-4">Aucune alerte.</td></tr>{% endfor %}</tbody></table>
+{% endblock %}

@@ -27,6 +27,14 @@ class DashboardView(LoginRequiredMixin, TemplateView):
 
     template_name = "core/dashboard.html"
 
+    @staticmethod
+    def _alert_counts(user):
+        if not rbac.has_perm(user, "contracts.view"):
+            return None
+        from apps.contracts.alerts import alert_counts
+
+        return alert_counts(user)
+
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
         u = self.request.user
@@ -37,6 +45,7 @@ class DashboardView(LoginRequiredMixin, TemplateView):
             department_count=depts.count(),
             user_count=User.objects.filter(is_active=True).count() if rbac.has_perm(u, "access.view") else None,
             entities=entities.order_by("name")[:6],
+            alert_counts=self._alert_counts(u),
         )
         return ctx
 
@@ -365,3 +374,33 @@ class ClientContactArchiveView(RbacRequiredMixin, View):
         services.archive_contact(request.user, contact)
         messages.success(request, "Contact retiré.")
         return redirect("core:client_detail", pk=pk)
+
+
+# --- Paramètres globaux -------------------------------------------------------------------------------------------
+
+from . import params  # noqa: E402
+
+
+class ParameterListView(RbacRequiredMixin, TemplateView):
+    permission_required = "access.view"
+    template_name = "core/parameters.html"
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        ctx["rows"] = [(key, desc, params.get_raw(key), default) for key, (default, desc) in params.DEFAULTS.items()]
+        ctx["can_update"] = rbac.has_perm(self.request.user, "access.update")
+        return ctx
+
+
+class ParameterUpdateView(RbacRequiredMixin, View):
+    permission_required = "access.update"
+    http_method_names = ["post"]
+
+    def post(self, request):
+        key = request.POST.get("key", "")
+        try:
+            services.set_parameter(request.user, key, request.POST.get("value", ""))
+            messages.success(request, "Paramètre enregistré.")
+        except ValidationError as exc:
+            _flash_validation_error(request, exc)
+        return redirect("core:parameters")

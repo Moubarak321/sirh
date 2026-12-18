@@ -6,6 +6,7 @@ urlpatterns = [
     path("comptes/", include("apps.accounts.urls")),
     path("audit/", include("apps.audit.urls")),
     path("employes/", include("apps.employees.urls")),
+    path("contrats/", include("apps.contracts.urls")),
     path("", include("apps.core.urls")),
 ]
 if settings.DEBUG:

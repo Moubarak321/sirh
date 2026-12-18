@@ -1,4 +1,4 @@
-# SIRH ESA — socle et dossiers employés (étapes 3a–3b)
+# SIRH ESA — socle, dossiers employés, contrats (étapes 3a–4a)
 
 Django 5.2 · PostgreSQL · Bootstrap 5 + HTMX (embarqués localement, aucune dépendance CDN).
 
@@ -14,7 +14,7 @@ python manage.py createsuperuser  # crée un compte avec le rôle SA (global)
 python manage.py runserver
 ```
 
-Sans `DB_NAME`, SQLite est utilisé (essai rapide uniquement : le verrou d'immutabilité de l'audit est PostgreSQL).
+PostgreSQL est obligatoire (extension `btree_gist`, contraintes d'exclusion, trigger d'audit). Planifier `python manage.py refresh_contract_statuses` chaque jour.
 
 ## Tests
 
@@ -29,6 +29,7 @@ python manage.py test apps       # nécessite le droit CREATEDB sur le rôle Pos
 | `core` | `BaseModel` (archivage logique, suppression physique interdite), `Entity`, `Department`, services, vues, contexte de requête |
 | `accounts` | `User` (email), `Role`, `PermissionDef`, `RolePermission`, `UserRole` (périmètre), moteur `rbac`, services, administration des accès |
 | `employees` | `Employee`, coordonnées bancaires datées, urgence, documents versionnés (stockage privé), import Excel/CSV |
+| `contracts` | Contrats, rémunération datée, avenants, suspensions, affectations, alertes d'échéance |
 | `audit` | `AuditLog` en ajout seul (ORM + trigger PostgreSQL), capture automatique, consultation filtrable |
 
-Voir `docs/3a-socle.md` et `docs/3b-employes.md` pour les modèles, règles et décisions. Modèle de fichier d'import : `docs/modele_import_employes.xlsx`.
+Voir `docs/3a-socle.md`, `docs/3b-employes.md` et `docs/4a-contrats.md` pour les modèles, règles et décisions. Modèle de fichier d'import : `docs/modele_import_employes.xlsx`.

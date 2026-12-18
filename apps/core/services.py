@@ -136,3 +136,24 @@ def save_contact(actor, client, contact=None, **fields):
 def archive_contact(actor, contact):
     rbac.require(actor, "clients.update", contact.client)
     contact.archive()
+
+
+# --- Paramètres globaux ----------------------------------------------------------------------------------------------
+
+from . import params  # noqa: E402
+from .models import GlobalParameter  # noqa: E402
+
+
+@transaction.atomic
+def set_parameter(actor, key, value):
+    """Enregistre un paramètre global (créé au premier changement). Réservé à l'administration des accès."""
+    rbac.require(actor, "access.update")
+    value = str(value).strip()
+    params.validate(key, value)
+    param = GlobalParameter.all_objects.filter(key=key).first() or GlobalParameter(key=key)
+    param.value = value
+    param.description = params.DEFAULTS[key][1]
+    param.archived_at = None
+    param.full_clean()
+    param.save()
+    return param

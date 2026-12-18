@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Contrats — SIRH ESA{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1 class="h3 mb-0">Contrats</h1>
+  <div class="d-flex gap-2">
+    <a class="btn btn-outline-secondary" href="{% url 'contracts:alerts' %}"><i class="bi bi-bell"></i> Alertes{% if alert_counts.total %} <span class="tag warn">{{ alert_counts.total }}</span>{% endif %}</a>
+    {% if can_create %}<a class="btn btn-primary" href="{% url 'contracts:create' %}"><i class="bi bi-plus-lg"></i> Nouveau contrat</a>{% endif %}
+  </div>
+</div>
+<form class="row g-2 mb-3" hx-get="{% url 'contracts:list' %}" hx-target="#table" hx-trigger="change, input delay:300ms">
+  <div class="col-md-3"><input class="form-control" type="search" name="q" placeholder="N°, nom, matricule…" value="{{ filters.q }}"></div>
+  <div class="col-md-2"><select class="form-select" name="status"><option value="">Tous statuts</option>{% for v, l in statuses %}<option value="{{ v }}" {% if filters.status == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+  <div class="col-md-2"><select class="form-select" name="type"><option value="">Tous types</option>{% for v, l in types %}<option value="{{ v }}" {% if filters.type == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+  <div class="col-md-2"><select class="form-select" name="entity"><option value="">Toutes entités</option>{% for e in entities %}<option value="{{ e.pk }}" {% if filters.entity == e.pk|stringformat:"s" %}selected{% endif %}>{{ e.name }}</option>{% endfor %}</select></div>
+  <div class="col-md-2"><select class="form-select" name="client"><option value="">Tous clients</option>{% for c in clients %}<option value="{{ c.pk }}" {% if filters.client == c.pk|stringformat:"s" %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></div>
+  <div class="col-md-1"><select class="form-select" name="ending" title="Échéance"><option value="">—</option><option value="30" {% if filters.ending == "30" %}selected{% endif %}>≤30 j</option><option value="60" {% if filters.ending == "60" %}selected{% endif %}>≤60 j</option><option value="90" {% if filters.ending == "90" %}selected{% endif %}>≤90 j</option></select></div>
+</form>
+<div id="table">{% include "contracts/_contract_table.html" %}</div>
+{% endblock %}

@@ -14,6 +14,7 @@
   <li class="nav-item"><a class="nav-link {% if tab == 'identity' %}active{% endif %}" href="?tab=identity">Identité</a></li>
   <li class="nav-item"><a class="nav-link {% if tab == 'work' %}active{% endif %}" href="?tab=work">Professionnel</a></li>
   {% if can_bank %}<li class="nav-item"><a class="nav-link {% if tab == 'bank' %}active{% endif %}" href="?tab=bank">Banque</a></li>{% endif %}
+  {% if can_contracts %}<li class="nav-item"><a class="nav-link {% if tab == 'contracts' %}active{% endif %}" href="?tab=contracts">Contrats</a></li>{% endif %}
   <li class="nav-item"><a class="nav-link {% if tab == 'emergency' %}active{% endif %}" href="?tab=emergency">Urgence</a></li>
   <li class="nav-item"><a class="nav-link {% if tab == 'documents' %}active{% endif %}" href="?tab=documents">Documents</a></li>
 </ul>
@@ -55,6 +56,19 @@
     </form>
   {% endif %}
 {% endif %}
+
+{% elif tab == 'contracts' %}
+<div class="card mb-3"><div class="card-header bg-transparent d-flex justify-content-between align-items-center"><span class="fw-semibold">Contrats</span>
+  {% if can_manage_contracts and not object.is_archived %}<a class="btn btn-sm btn-primary" href="{% url 'contracts:create' %}?employee={{ object.pk }}">Nouveau contrat</a>{% endif %}</div>
+  <table class="table mb-0 align-middle small"><thead><tr><th>N°</th><th>Type</th><th>Période</th><th>Statut</th></tr></thead><tbody>
+  {% for c in contracts %}<tr><td class="mono"><a href="{% url 'contracts:detail' c.pk %}">{{ c.number }}</a></td><td>{{ c.get_contract_type_display }}{% if c.client %}<div class="text-muted">{{ c.client.name }}</div>{% endif %}</td>
+    <td>{{ c.start_date|date:"d/m/Y" }} → {{ c.end_date|date:"d/m/Y"|default:"sans fin" }}</td><td><span class="tag {% if c.status == 'draft' %}warn{% elif c.status == 'ended' or c.status == 'renewed' %}off{% endif %}">{{ c.get_status_display }}</span></td></tr>
+  {% empty %}<tr><td colspan="4" class="text-center text-muted py-3">Aucun contrat.</td></tr>{% endfor %}</tbody></table></div>
+<div class="card"><div class="card-header bg-transparent d-flex justify-content-between align-items-center"><span class="fw-semibold">Historique des affectations</span>
+  {% if can_manage_contracts and not object.is_archived %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'contracts:assignment_create' %}?employee={{ object.pk }}">Affecter</a>{% endif %}</div>
+  <ul class="list-group list-group-flush small">
+  {% for a in assignments %}<li class="list-group-item">{% if a.client %}<i class="bi bi-building"></i> {{ a.client.name }}{% else %}{{ a.entity.name }}{% endif %} <span class="text-muted">— {{ a.start_date|date:"d/m/Y" }} → {{ a.end_date|date:"d/m/Y"|default:"en cours" }} {{ a.title }}</span></li>
+  {% empty %}<li class="list-group-item text-muted">Aucune affectation.</li>{% endfor %}</ul></div>
 
 {% elif tab == 'bank' %}
 <div class="card mb-3"><div class="card-header bg-transparent fw-semibold">Coordonnées bancaires <span class="small text-muted">— consultation tracée dans le journal d'audit</span></div>

@@ -86,3 +86,30 @@ def temp_private_storage():
             storage._location = loc
             storage.__dict__.pop("base_location", None)
             storage.__dict__.pop("location", None)
+
+
+# --- Contrats -----------------------------------------------------------------------------------------------------
+import datetime  # noqa: E402
+from decimal import Decimal  # noqa: E402
+
+
+def make_contract(employee, entity=None, ctype="cdi", start=None, end=None, status="draft", client=None, salary=Decimal("300000"),
+                  trial_end=None, managing=None, **kw):
+    """Contrat de test créé directement (sans passer par les services) ; rémunération brute optionnelle."""
+    from apps.contracts.models import Contract, SalaryTerm
+
+    entity = entity or employee.home_entity
+    start = start or datetime.date(2026, 1, 1)
+    contract = Contract.objects.create(
+        employee=employee, contract_type=ctype, legal_employer=entity, managing_entity=managing or entity, client=client,
+        start_date=start, end_date=end, trial_end_date=trial_end, status=status, position=kw.pop("position", "Poste"), **kw,
+    )
+    if salary is not None:
+        SalaryTerm.objects.create(contract=contract, valid_from=start, mode="gross", base_salary=salary)
+    return contract
+
+
+def make_client(code="acme", name="ACME SA"):
+    from apps.core.models import Client
+
+    return Client.objects.create(code=code, name=name)
