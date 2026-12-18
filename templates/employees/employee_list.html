@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Employés — SIRH ESA{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1 class="h3 mb-0">Employés</h1>
+  <div class="d-flex gap-2">
+    {% if can_create %}<a class="btn btn-outline-secondary" href="{% url 'employees:import_list' %}"><i class="bi bi-file-earmark-spreadsheet"></i> Importer</a>
+    <a class="btn btn-primary" href="{% url 'employees:create' %}"><i class="bi bi-plus-lg"></i> Nouveau dossier</a>{% endif %}
+  </div>
+</div>
+<form class="row g-2 mb-3" hx-get="{% url 'employees:list' %}" hx-target="#table" hx-trigger="change, input delay:300ms">
+  <div class="col-md-3"><input class="form-control" type="search" name="q" placeholder="Nom, matricule, email…" value="{{ filters.q }}"></div>
+  <div class="col-md-2"><select class="form-select" name="entity"><option value="">Toutes entités</option>{% for e in entities %}<option value="{{ e.pk }}" {% if filters.entity == e.pk|stringformat:"s" %}selected{% endif %}>{{ e.name }}</option>{% endfor %}</select></div>
+  <div class="col-md-2"><select class="form-select" name="status"><option value="">Tous statuts</option>{% for v, l in statuses %}<option value="{{ v }}" {% if filters.status == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+  <div class="col-md-3"><select class="form-select" name="worker_type"><option value="">Tous types</option>{% for v, l in worker_types %}<option value="{{ v }}" {% if filters.worker_type == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+  <div class="col-md-2"><div class="form-check mt-2"><input class="form-check-input" type="checkbox" name="archived" value="1" id="arch" {% if show_archived %}checked{% endif %}><label class="form-check-label" for="arch">Archivés</label></div></div>
+</form>
+<div id="table">{% include "employees/_employee_table.html" %}</div>
+{% endblock %}

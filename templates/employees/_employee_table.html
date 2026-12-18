@@ -1,0 +1,17 @@
+<table class="table align-middle bg-white border rounded">
+  <thead><tr><th>Matricule</th><th>Collaborateur</th><th>Entité</th><th>Poste</th><th>Type</th><th>Statut</th><th></th></tr></thead>
+  <tbody>
+  {% for e in object_list %}
+    <tr>
+      <td class="mono">{{ e.matricule }}</td>
+      <td><a href="{% url 'employees:detail' e.pk %}">{{ e.full_name }}</a><div class="small text-muted">{{ e.email }}</div></td>
+      <td>{{ e.home_entity.name }}<div class="small text-muted">{{ e.department.name|default:"" }}</div></td>
+      <td>{{ e.position|default:e.job_function|default:"—" }}</td>
+      <td class="small">{{ e.get_worker_type_display }}</td>
+      <td>{% if e.is_archived %}<span class="tag off">Archivé</span>{% elif e.status == 'active' %}<span class="tag">Actif</span>{% elif e.status == 'exited' %}<span class="tag off">Sorti</span>{% else %}<span class="tag warn">Suspendu</span>{% endif %}</td>
+      <td class="text-end">{% if e.is_archived %}<form method="post" action="{% url 'employees:restore' e.pk %}" class="d-inline">{% csrf_token %}<button class="btn btn-sm btn-outline-secondary">Restaurer</button></form>{% endif %}</td>
+    </tr>
+  {% empty %}<tr><td colspan="7" class="text-center text-muted py-4">Aucun employé.</td></tr>{% endfor %}
+  </tbody>
+</table>
+{% include "partials/_pagination.html" %}

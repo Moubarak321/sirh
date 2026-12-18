@@ -29,3 +29,26 @@ class DepartmentForm(forms.ModelForm):
             self.fields["entity"].queryset = entities
         self.fields["parent"].queryset = Department.objects.select_related("entity")
         self.fields["parent"].required = False
+
+
+from .models import Client, ClientContact  # noqa: E402
+
+
+class ClientForm(forms.ModelForm):
+    class Meta:
+        model = Client
+        fields = ["code", "name", "tax_id", "trade_register", "address", "phone", "email",
+                  "payment_terms_days", "vat_applicable", "is_active", "notes"]
+        widgets = {"address": forms.Textarea(attrs={"rows": 2}), "notes": forms.Textarea(attrs={"rows": 3})}
+
+    def clean_code(self):
+        code = self.cleaned_data["code"].lower()
+        if Client.all_objects.filter(code=code).exclude(pk=self.instance.pk).exists():
+            raise forms.ValidationError("Ce code est déjà utilisé (y compris par un client archivé).")
+        return code
+
+
+class ClientContactForm(forms.ModelForm):
+    class Meta:
+        model = ClientContact
+        fields = ["name", "role", "email", "phone", "is_primary"]

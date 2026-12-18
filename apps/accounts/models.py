@@ -40,7 +40,7 @@ class User(AbstractBaseUser):
     """Compte de connexion. L'identifiant est l'email.
 
     Aucun droit n'est porté par le compte lui-même : tout passe par les rôles (voir ``rbac``).
-    Le lien avec le dossier employé (OneToOne) sera ajouté avec l'application ``employees``.
+    ``employee`` relie le compte à un dossier employé : il fonde les périmètres « soi-même » et « équipe ».
     """
 
     audited = True
@@ -53,6 +53,10 @@ class User(AbstractBaseUser):
     is_active = models.BooleanField("actif", default=True)
     is_staff = models.BooleanField("accès administration technique", default=False)
     must_change_password = models.BooleanField("doit changer son mot de passe", default=False)
+    employee = models.OneToOneField(
+        "employees.Employee", on_delete=models.PROTECT, null=True, blank=True, related_name="user_account",
+        verbose_name="dossier employé",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

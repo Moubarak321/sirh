@@ -84,3 +84,55 @@ def restore_department(actor, dept):
         raise ValidationError("Restaurez d'abord l'entité.")
     dept.restore()
     return dept
+
+
+# --- Clients --------------------------------------------------------------------------------------------------------
+
+from .models import Client, ClientContact  # noqa: E402
+
+
+@transaction.atomic
+def create_client(actor, **fields):
+    rbac.require(actor, "clients.create")
+    return _apply(Client(), fields)
+
+
+@transaction.atomic
+def update_client(actor, client, **fields):
+    rbac.require(actor, "clients.update", client)
+    return _apply(client, fields)
+
+
+@transaction.atomic
+def archive_client(actor, client):
+    """Archive un client. Le contrôle des missions et contrats actifs sera ajouté avec le module portage (4d)."""
+    rbac.require(actor, "clients.archive", client)
+    client.archive()
+    return client
+
+
+@transaction.atomic
+def restore_client(actor, client):
+    rbac.require(actor, "clients.archive", client)
+    client.restore()
+    return client
+
+
+@transaction.atomic
+def save_contact(actor, client, contact=None, **fields):
+    rbac.require(actor, "clients.update", client)
+    contact = contact or ClientContact(client=client)
+    if contact.pk and contact.client_id != client.pk:
+        raise ValidationError("Ce contact n'appartient pas à ce client.")
+    _apply(contact, fields)
+    if contact.is_primary:  # un seul contact principal par client
+        for other in client.contacts.exclude(pk=contact.pk).filter(is_primary=True):
+            other.is_primary = False
+            other.save(update_fields=["is_primary", "updated_at"])
+    return contact
+
+
+@transaction.atomic
+def archive_contact(actor, contact):
+    rbac.require(actor, "clients.update", contact.client)
+    contact.archive()

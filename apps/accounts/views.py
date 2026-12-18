@@ -88,6 +88,15 @@ class UserDetailView(RbacRequiredMixin, DetailView):
         ctx = super().get_context_data(**kwargs)
         ctx["assignments"] = self.object.user_roles.select_related("role", "entity", "department")
         ctx["assign_form"] = AssignRoleForm()
+        from apps.employees.forms import LinkEmployeeForm
+
+        ctx["link_form"] = LinkEmployeeForm(initial={"employee": self.object.employee})
+        # le dossier déjà lié doit rester sélectionnable
+        qs = ctx["link_form"].fields["employee"].queryset
+        if self.object.employee_id:
+            from apps.employees.models import Employee
+
+            ctx["link_form"].fields["employee"].queryset = Employee.objects.filter(pk=self.object.employee_id) | qs
         ctx["can_update"] = rbac.has_perm(self.request.user, "access.update")
         ctx["is_self"] = self.object.pk == self.request.user.pk
         return ctx

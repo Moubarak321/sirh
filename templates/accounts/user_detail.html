@@ -25,6 +25,12 @@
     </tbody>
   </table>
 </div>
+{% if can_update %}
+<div class="card mb-4"><div class="card-header bg-transparent fw-semibold">Dossier employé lié</div>
+  <form method="post" action="{% url 'employees:link_user' object.pk %}" class="card-body d-flex gap-2 align-items-end" novalidate>{% csrf_token %}
+    <div class="flex-grow-1"><p class="small text-muted mb-1">Actuel : {% if object.employee %}<a href="{% url 'employees:detail' object.employee.pk %}">{{ object.employee.full_name }}</a>{% else %}aucun{% endif %}. Le lien fonde les périmètres « soi-même » et « équipe ».</p>{{ link_form.employee|bs }}</div>
+    <button class="btn btn-primary">Enregistrer</button></form></div>
+{% endif %}
 {% if can_update and not is_self %}
 <div class="card"><div class="card-header bg-transparent fw-semibold">Attribuer un rôle</div>
   <form method="post" action="{% url 'accounts:user_assign_role' object.pk %}" class="card-body" novalidate>{% csrf_token %}

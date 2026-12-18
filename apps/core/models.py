@@ -130,7 +130,7 @@ class Entity(BaseModel):
 class Department(BaseModel):
     """Département ou service, rattaché à une entité et éventuellement à un parent.
 
-    Le responsable (FK vers l'employé) sera ajouté avec l'application ``employees``.
+    Le responsable est un employé (``manager``).
     """
 
     class Kind(models.TextChoices):
@@ -143,6 +143,10 @@ class Department(BaseModel):
     )
     name = models.CharField("nom", max_length=150)
     kind = models.CharField("type", max_length=20, choices=Kind.choices, default=Kind.DEPARTMENT)
+    manager = models.ForeignKey(
+        "employees.Employee", on_delete=models.PROTECT, null=True, blank=True,
+        related_name="managed_departments", verbose_name="responsable",
+    )
 
     history = HistoricalRecords()
 
@@ -177,3 +181,74 @@ class Department(BaseModel):
                     break
                 seen.add(node.pk)
                 node = node.parent
+
+
+class Client(BaseModel):
+    """Entreprise cliente (portage, intérim, prestations). Donnée de référence commune à toutes les entités :
+    l'accès est contrôlé par la permission ``clients.*`` sans restriction d'entité (``unscoped``)."""
+
+    code = models.SlugField("code", max_length=30, unique=True)
+    name = models.CharField("raison sociale", max_length=200)
+    tax_id = models.CharField("IFU", max_length=40, blank=True)
+    trade_register = models.CharField("RCCM", max_length=60, blank=True)
+    address = models.TextField("adresse", blank=True)
+    phone = models.CharField("téléphone", max_length=40, blank=True)
+    email = models.EmailField("email", blank=True)
+    payment_terms_days = models.PositiveSmallIntegerField("délai de paiement (jours)", default=30)
+    vat_applicable = models.BooleanField("assujetti à la TVA", default=True)
+    notes = models.TextField("conditions commerciales / notes", blank=True)
+    is_active = models.BooleanField("actif", default=True)
+
+    history = HistoricalRecords()
+
+    class Meta:
+        ordering = ["name"]
+        verbose_name = "client"
+
+    def __str__(self):
+        return self.name
+
+    def get_rbac_context(self):
+        return {"unscoped": True}
+
+    def validate_unique(self, exclude=None):
+        super().validate_unique(exclude)
+        if (exclude is None or "code" not in exclude) and self.code:
+            if Client.all_objects.filter(code=self.code).exclude(pk=self.pk).exists():
+                raise ValidationError({"code": "Ce code est déjà utilisé (y compris par un client archivé)."})
+
+
+class ClientContact(BaseModel):
+    client = models.ForeignKey(Client, on_delete=models.PROTECT, related_name="contacts")
+    name = models.CharField("nom", max_length=150)
+    role = models.CharField("fonction", max_length=120, blank=True)
+    email = models.EmailField("email", blank=True)
+    phone = models.CharField("téléphone", max_length=40, blank=True)
+    is_primary = models.BooleanField("contact principal", default=False)
+
+    class Meta:
+        ordering = ["-is_primary", "name"]
+        verbose_name = "contact client"
+
+    def __str__(self):
+        return f"{self.name} ({self.client.code})"
+
+    def get_rbac_context(self):
+        return {"unscoped": True}
+
+
+class Sequence(models.Model):
+    """Compteur nommé, incrémenté de façon atomique (matricules, numéros de pièces)."""
+
+    key = models.CharField(max_length=60, unique=True)
+    last_value = models.PositiveBigIntegerField(default=0)
+
+    @classmethod
+    def next(cls, key):
+        from django.db import transaction
+
+        with transaction.atomic():
+            seq, _ = cls.objects.select_for_update().get_or_create(key=key)
+            seq.last_value += 1
+            seq.save(update_fields=["last_value"])
+            return seq.last_value

@@ -1,0 +1,105 @@
+{% extends "base.html" %}{% load ui %}
+{% block title %}{{ object.full_name }} — SIRH ESA{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-start mb-3">
+  <div><h1 class="h3 mb-0">{{ object.full_name }}</h1>
+    <span class="mono text-muted">{{ object.matricule }}</span> · {{ object.home_entity.name }}
+    {% if object.is_archived %}<span class="tag off ms-2">Archivé</span>{% elif object.status == 'exited' %}<span class="tag off ms-2">Sorti le {{ object.exit_date|date:"d/m/Y" }}</span>{% elif object.status == 'suspended' %}<span class="tag warn ms-2">Suspendu</span>{% else %}<span class="tag ms-2">Actif</span>{% endif %}</div>
+  <div class="d-flex gap-2">
+    {% if can_update and not object.is_archived %}<a class="btn btn-outline-secondary" href="{% url 'employees:update' object.pk %}">Modifier</a>{% endif %}
+    {% if can_archive and not object.is_archived %}<form method="post" action="{% url 'employees:archive' object.pk %}" onsubmit="return confirm('Archiver ce dossier ?')">{% csrf_token %}<button class="btn btn-outline-danger">Archiver</button></form>{% endif %}
+  </div>
+</div>
+<ul class="nav nav-pills mb-3">
+  <li class="nav-item"><a class="nav-link {% if tab == 'identity' %}active{% endif %}" href="?tab=identity">Identité</a></li>
+  <li class="nav-item"><a class="nav-link {% if tab == 'work' %}active{% endif %}" href="?tab=work">Professionnel</a></li>
+  {% if can_bank %}<li class="nav-item"><a class="nav-link {% if tab == 'bank' %}active{% endif %}" href="?tab=bank">Banque</a></li>{% endif %}
+  <li class="nav-item"><a class="nav-link {% if tab == 'emergency' %}active{% endif %}" href="?tab=emergency">Urgence</a></li>
+  <li class="nav-item"><a class="nav-link {% if tab == 'documents' %}active{% endif %}" href="?tab=documents">Documents</a></li>
+</ul>
+
+{% if tab == 'identity' %}
+<div class="card card-body"><dl class="row mb-0 small">
+  <dt class="col-sm-3">Nom</dt><dd class="col-sm-9">{{ object.last_name }}</dd>
+  <dt class="col-sm-3">Prénoms</dt><dd class="col-sm-9">{{ object.first_names }}</dd>
+  <dt class="col-sm-3">Naissance</dt><dd class="col-sm-9">{{ object.birth_date|date:"d/m/Y"|default:"—" }} {% if object.birth_place %}à {{ object.birth_place }}{% endif %}</dd>
+  <dt class="col-sm-3">Sexe</dt><dd class="col-sm-9">{{ object.get_sex_display|default:"—" }}</dd>
+  <dt class="col-sm-3">Nationalité</dt><dd class="col-sm-9">{{ object.nationality|default:"—" }}</dd>
+  <dt class="col-sm-3">Adresse</dt><dd class="col-sm-9">{{ object.address|default:"—"|linebreaksbr }}</dd>
+  <dt class="col-sm-3">Téléphone</dt><dd class="col-sm-9">{{ object.phone|default:"—" }}</dd>
+  <dt class="col-sm-3">Email</dt><dd class="col-sm-9">{{ object.email|default:"—" }}</dd>
+</dl></div>
+
+{% elif tab == 'work' %}
+<div class="card card-body mb-3"><dl class="row mb-0 small">
+  <dt class="col-sm-3">Entité de rattachement</dt><dd class="col-sm-9">{{ object.home_entity.name }}</dd>
+  <dt class="col-sm-3">Département / service</dt><dd class="col-sm-9">{{ object.department.name|default:"—" }}</dd>
+  <dt class="col-sm-3">Fonction</dt><dd class="col-sm-9">{{ object.job_function|default:"—" }}</dd>
+  <dt class="col-sm-3">Poste occupé</dt><dd class="col-sm-9">{{ object.position|default:"—" }}</dd>
+  <dt class="col-sm-3">Responsable</dt><dd class="col-sm-9">{% if object.manager %}<a href="{% url 'employees:detail' object.manager.pk %}">{{ object.manager.full_name }}</a>{% else %}—{% endif %}</dd>
+  <dt class="col-sm-3">Date d'embauche</dt><dd class="col-sm-9">{{ object.hire_date|date:"d/m/Y"|default:"—" }}</dd>
+  <dt class="col-sm-3">Type de collaborateur</dt><dd class="col-sm-9">{{ object.get_worker_type_display }}</dd>
+  <dt class="col-sm-3">Statut professionnel</dt><dd class="col-sm-9">{{ object.professional_status|default:"—" }}</dd>
+  <dt class="col-sm-3">N° CNSS</dt><dd class="col-sm-9 mono">{{ object.cnss_number|default:"—" }}</dd>
+  {% if object.status == 'exited' %}<dt class="col-sm-3">Motif de sortie</dt><dd class="col-sm-9">{{ object.exit_reason|default:"—" }}</dd>{% endif %}
+</dl>
+<p class="small text-muted mt-3 mb-0">Contrats, salaire, affectations et périodes d'essai : module Contrats (étape 4a).</p></div>
+{% if can_update and not object.is_archived %}
+  {% if object.status == 'exited' %}
+    <form method="post" action="{% url 'employees:reinstate' object.pk %}" onsubmit="return confirm('Réintégrer cet employé ?')">{% csrf_token %}<button class="btn btn-outline-secondary">Réintégrer</button></form>
+  {% else %}
+    <form method="post" action="{% url 'employees:exit' object.pk %}" class="card card-body" novalidate>{% csrf_token %}
+      <h2 class="h6">Enregistrer une sortie</h2>
+      <div class="row g-2">{% for f in exit_form %}<div class="col-md-4"><label class="form-label small mb-0" for="{{ f.id_for_label }}">{{ f.label }}</label>{{ f|bs }}</div>{% endfor %}
+        <div class="col-md-4 d-flex align-items-end"><button class="btn btn-outline-danger">Enregistrer la sortie</button></div></div>
+    </form>
+  {% endif %}
+{% endif %}
+
+{% elif tab == 'bank' %}
+<div class="card mb-3"><div class="card-header bg-transparent fw-semibold">Coordonnées bancaires <span class="small text-muted">— consultation tracée dans le journal d'audit</span></div>
+  <table class="table mb-0 align-middle small"><thead><tr><th>Banque</th><th>Titulaire</th><th>Compte</th><th>Valable</th></tr></thead><tbody>
+  {% for b in bank_accounts %}<tr><td>{{ b.bank_name }}</td><td>{{ b.account_holder|default:"—" }}</td><td class="mono">{{ b.account_number }}</td>
+    <td>{{ b.valid_from|date:"d/m/Y" }} → {% if b.valid_to %}{{ b.valid_to|date:"d/m/Y" }}{% else %}<span class="tag">en cours</span>{% endif %}</td></tr>
+  {% empty %}<tr><td colspan="4" class="text-center text-muted py-3">Aucun compte enregistré.</td></tr>{% endfor %}</tbody></table></div>
+{% if can_update and not object.is_archived %}
+<form method="post" action="{% url 'employees:bank_add' object.pk %}" class="card card-body" novalidate>{% csrf_token %}
+  <h2 class="h6">Nouveau compte <span class="small text-muted">(le compte en cours est clôturé la veille de la date d'effet)</span></h2>
+  <div class="row g-2">{% for f in bank_form %}<div class="col-md-3"><label class="form-label small mb-0" for="{{ f.id_for_label }}">{{ f.label }}</label>{{ f|bs }}</div>{% endfor %}</div>
+  <button class="btn btn-primary mt-3" style="max-width:200px">Enregistrer</button>
+</form>{% endif %}
+
+{% elif tab == 'emergency' %}
+<div class="card mb-3"><ul class="list-group list-group-flush">
+  {% for c in emergency_contacts %}<li class="list-group-item d-flex justify-content-between align-items-center">
+    <div>{{ c.name }} <span class="text-muted small">{{ c.relationship }}</span><div class="small">{{ c.phone }} {{ c.email }}</div></div>
+    {% if can_update %}<form method="post" action="{% url 'employees:emergency_remove' object.pk c.pk %}">{% csrf_token %}<button class="btn btn-sm btn-outline-danger">Retirer</button></form>{% endif %}</li>
+  {% empty %}<li class="list-group-item text-muted">Aucune personne à contacter enregistrée.</li>{% endfor %}</ul></div>
+{% if can_update and not object.is_archived %}
+<form method="post" action="{% url 'employees:emergency_add' object.pk %}" class="card card-body" novalidate>{% csrf_token %}
+  <div class="row g-2">{% for f in emergency_form %}<div class="col-md-3"><label class="form-label small mb-0" for="{{ f.id_for_label }}">{{ f.label }}</label>{{ f|bs }}</div>{% endfor %}</div>
+  <button class="btn btn-primary mt-3" style="max-width:200px">Ajouter</button>
+</form>{% endif %}
+
+{% elif tab == 'documents' %}
+<div class="card mb-3"><table class="table mb-0 align-middle small"><thead><tr><th>Catégorie</th><th>Intitulé</th><th>Version</th><th>Date</th><th>Expiration</th><th></th></tr></thead><tbody>
+  {% for d in documents %}<tr {% if d.archived_at %}class="text-muted"{% endif %}>
+    <td>{{ d.category.label }}{% if d.category.is_sensitive %} <i class="bi bi-lock-fill text-warning" title="Document sensible"></i>{% endif %}</td>
+    <td>{{ d.title }}<div class="text-muted">{{ d.size|filesizeformat }}</div></td><td>v{{ d.version }}</td>
+    <td>{{ d.document_date|date:"d/m/Y"|default:"—" }}</td><td>{{ d.expires_on|date:"d/m/Y"|default:"—" }}</td>
+    <td class="text-end text-nowrap">
+      {% if d.archived_at %}<span class="tag off">Remplacé / archivé</span>{% endif %}
+      <a class="btn btn-sm btn-outline-secondary" href="{% url 'employees:document_download' object.pk d.pk %}">Télécharger</a>
+      {% if can_update and not d.archived_at %}
+        <form method="post" action="{% url 'employees:document_replace' object.pk d.pk %}" enctype="multipart/form-data" class="d-inline"><span class="d-inline-block"><input type="file" name="file" class="d-none" id="rep{{ d.pk }}" onchange="this.form.submit()"><label for="rep{{ d.pk }}" class="btn btn-sm btn-outline-secondary mb-0">Nouvelle version</label></span>{% csrf_token %}</form>
+        <form method="post" action="{% url 'employees:document_archive' object.pk d.pk %}" class="d-inline" onsubmit="return confirm('Archiver ce document ?')">{% csrf_token %}<button class="btn btn-sm btn-outline-danger">Archiver</button></form>
+      {% endif %}</td></tr>
+  {% empty %}<tr><td colspan="6" class="text-center text-muted py-3">Aucun document.</td></tr>{% endfor %}</tbody></table></div>
+{% if can_update and not object.is_archived %}
+<form method="post" action="{% url 'employees:document_upload' object.pk %}" enctype="multipart/form-data" class="card card-body" novalidate>{% csrf_token %}
+  <h2 class="h6">Ajouter un document</h2>
+  <div class="row g-2">{% for f in upload_form %}<div class="col-md-4"><label class="form-label small mb-0" for="{{ f.id_for_label }}">{{ f.label }}</label>{{ f|bs }}</div>{% endfor %}</div>
+  <button class="btn btn-primary mt-3" style="max-width:200px">Téléverser</button>
+</form>{% endif %}
+{% endif %}
+{% endblock %}

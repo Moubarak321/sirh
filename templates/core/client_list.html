@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Clients — SIRH ESA{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1 class="h3 mb-0">Clients</h1>
+  {% if can_create %}<a class="btn btn-primary" href="{% url 'core:client_create' %}"><i class="bi bi-plus-lg"></i> Nouveau client</a>{% endif %}
+</div>
+<div class="d-flex gap-2 mb-3">
+  <input class="form-control" style="max-width:320px" type="search" name="q" placeholder="Rechercher (nom, code, IFU)…" value="{{ request.GET.q }}"
+         hx-get="{% url 'core:client_list' %}" hx-trigger="input changed delay:300ms" hx-target="#table">
+  <a class="btn btn-outline-secondary" href="?{% if not show_archived %}archived=1{% endif %}">{% if show_archived %}Voir les actifs{% else %}Voir les archivés{% endif %}</a>
+</div>
+<div id="table">{% include "core/_client_table.html" %}</div>
+{% endblock %}

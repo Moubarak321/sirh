@@ -1,4 +1,4 @@
-# SIRH ESA — socle (étape 3a)
+# SIRH ESA — socle et dossiers employés (étapes 3a–3b)
 
 Django 5.2 · PostgreSQL · Bootstrap 5 + HTMX (embarqués localement, aucune dépendance CDN).
 
@@ -28,6 +28,7 @@ python manage.py test apps       # nécessite le droit CREATEDB sur le rôle Pos
 |---|---|
 | `core` | `BaseModel` (archivage logique, suppression physique interdite), `Entity`, `Department`, services, vues, contexte de requête |
 | `accounts` | `User` (email), `Role`, `PermissionDef`, `RolePermission`, `UserRole` (périmètre), moteur `rbac`, services, administration des accès |
+| `employees` | `Employee`, coordonnées bancaires datées, urgence, documents versionnés (stockage privé), import Excel/CSV |
 | `audit` | `AuditLog` en ajout seul (ORM + trigger PostgreSQL), capture automatique, consultation filtrable |
 
-Voir `docs/3a-socle.md` pour les modèles, règles et décisions.
+Voir `docs/3a-socle.md` et `docs/3b-employes.md` pour les modèles, règles et décisions. Modèle de fichier d'import : `docs/modele_import_employes.xlsx`.

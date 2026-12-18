@@ -239,3 +239,129 @@ class DepartmentRestoreView(_ActionView):
 
     def service(self, actor, obj):
         services.restore_department(actor, obj)
+
+
+# --- Clients --------------------------------------------------------------------------------------------------------
+
+from django.db.models import Q  # noqa: E402
+
+from .forms import ClientContactForm, ClientForm  # noqa: E402
+from .models import Client, ClientContact  # noqa: E402
+
+
+class ClientListView(RbacRequiredMixin, ListView):
+    permission_required = "clients.view"
+    paginate_by = 25
+    template_name = "core/client_list.html"
+
+    def get_queryset(self):
+        archived = self.request.GET.get("archived") == "1"
+        qs = Client.all_objects.archived() if archived else Client.objects.all()
+        q = self.request.GET.get("q", "").strip()
+        if q:
+            qs = qs.filter(Q(name__icontains=q) | Q(code__icontains=q) | Q(tax_id__icontains=q))
+        return qs
+
+    def get_template_names(self):
+        return ["core/_client_table.html"] if self.request.headers.get("HX-Request") else [self.template_name]
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        ctx["show_archived"] = self.request.GET.get("archived") == "1"
+        ctx["can_create"] = rbac.has_perm(self.request.user, "clients.create")
+        return ctx
+
+
+class ClientDetailView(RbacRequiredMixin, DetailView):
+    permission_required = "clients.view"
+    queryset = Client.all_objects.all()
+    template_name = "core/client_detail.html"
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        ctx["contacts"] = self.object.contacts.all()
+        ctx["contact_form"] = ClientContactForm()
+        ctx["can_update"] = rbac.has_perm(self.request.user, "clients.update", self.object)
+        ctx["can_archive"] = rbac.has_perm(self.request.user, "clients.archive", self.object)
+        return ctx
+
+
+class _ClientFormMixin:
+    form_class = ClientForm
+    template_name = "core/client_form.html"
+
+    def form_valid(self, form):
+        try:
+            self.object = self.save(dict(form.cleaned_data))
+        except ValidationError as exc:
+            form.add_error(None, exc)
+            return self.form_invalid(form)
+        messages.success(self.request, "Client enregistré.")
+        return redirect("core:client_detail", pk=self.object.pk)
+
+
+class ClientCreateView(_ClientFormMixin, RbacRequiredMixin, CreateView):
+    permission_required = "clients.create"
+    model = Client
+
+    def save(self, fields):
+        return services.create_client(self.request.user, **fields)
+
+
+class ClientUpdateView(_ClientFormMixin, RbacRequiredMixin, UpdateView):
+    permission_required = "clients.update"
+    model = Client
+
+    def save(self, fields):
+        return services.update_client(self.request.user, self.get_object(), **fields)
+
+
+class ClientArchiveView(_ActionView):
+    permission_required = "clients.archive"
+    model = Client
+    success_message = "Client archivé."
+    redirect_name = "core:client_list"
+
+    def service(self, actor, obj):
+        services.archive_client(actor, obj)
+
+
+class ClientRestoreView(_ActionView):
+    permission_required = "clients.archive"
+    model = Client
+    success_message = "Client restauré."
+    redirect_name = "core:client_list"
+
+    def service(self, actor, obj):
+        services.restore_client(actor, obj)
+
+
+class ClientContactAddView(RbacRequiredMixin, View):
+    permission_required = "clients.update"
+    http_method_names = ["post"]
+
+    def post(self, request, pk):
+        client = get_object_or_404(Client, pk=pk)
+        form = ClientContactForm(request.POST)
+        if form.is_valid():
+            try:
+                services.save_contact(request.user, client, **form.cleaned_data)
+                messages.success(request, "Contact ajouté.")
+            except ValidationError as exc:
+                _flash_validation_error(request, exc)
+        else:
+            for errs in form.errors.values():
+                for e in errs:
+                    messages.error(request, e)
+        return redirect("core:client_detail", pk=pk)
+
+
+class ClientContactArchiveView(RbacRequiredMixin, View):
+    permission_required = "clients.update"
+    http_method_names = ["post"]
+
+    def post(self, request, pk, contact_pk):
+        contact = get_object_or_404(ClientContact.objects.select_related("client"), pk=contact_pk, client_id=pk)
+        services.archive_contact(request.user, contact)
+        messages.success(request, "Contact retiré.")
+        return redirect("core:client_detail", pk=pk)

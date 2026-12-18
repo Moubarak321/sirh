@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Importer — SIRH ESA{% endblock %}
+{% block content %}
+<h1 class="h3 mb-3">Importer des employés — 1/4 Fichier</h1>
+<form method="post" enctype="multipart/form-data" class="card card-body" style="max-width:720px" novalidate>{% csrf_token %}
+  {% include "partials/_form.html" %}
+  <p class="small text-muted mt-3 mb-0">La première ligne doit contenir les en-têtes. Maximum 5 000 lignes / 5 Mo. Le fichier source est supprimé une fois l'import terminé ou abandonné.</p>
+  <div class="mt-3"><button class="btn btn-primary">Envoyer et associer les colonnes</button></div>
+</form>
+{% endblock %}

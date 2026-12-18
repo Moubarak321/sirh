@@ -2,3 +2,4 @@ Django>=5.1,<5.3
 psycopg[binary]>=3.2
 django-simple-history>=3.7
 django-axes>=7.0
+openpyxl>=3.1

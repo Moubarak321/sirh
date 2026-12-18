@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Prévisualisation — SIRH ESA{% endblock %}
+{% block content %}
+<h1 class="h3 mb-3">Importer des employés — 3/4 Prévisualisation</h1>
+<div class="row g-2 mb-3">
+  <div class="col-6 col-md-2"><a class="text-decoration-none" href="?"><div class="card card-body py-2"><div class="stat" style="font-size:1.6rem">{{ summary.total }}</div><div class="small text-muted">Lignes</div></div></a></div>
+  <div class="col-6 col-md-2"><a class="text-decoration-none" href="?status=ok"><div class="card card-body py-2"><div class="stat" style="font-size:1.6rem">{{ summary.ok }}</div><div class="small text-muted">Valides</div></div></a></div>
+  <div class="col-6 col-md-2"><a class="text-decoration-none" href="?status=warning"><div class="card card-body py-2"><div class="stat" style="font-size:1.6rem">{{ summary.warning }}</div><div class="small text-muted">Avertissements</div></div></a></div>
+  <div class="col-6 col-md-2"><a class="text-decoration-none" href="?status=duplicate"><div class="card card-body py-2"><div class="stat" style="font-size:1.6rem">{{ summary.duplicate }}</div><div class="small text-muted">Doublons</div></div></a></div>
+  <div class="col-6 col-md-2"><a class="text-decoration-none" href="?status=error"><div class="card card-body py-2"><div class="stat" style="font-size:1.6rem;color:#a33">{{ summary.error }}</div><div class="small text-muted">Erreurs</div></div></a></div>
+</div>
+<form method="post">{% csrf_token %}
+<table class="table align-middle bg-white border rounded small">
+  <thead><tr><th>Ligne</th><th>Collaborateur</th><th>Contrôle</th><th>Remarques</th><th>Décision</th></tr></thead><tbody>
+  {% for r in rows %}<tr>
+    <td class="mono">{{ r.row_number }}</td>
+    <td>{{ r.data.last_name|upper }} {{ r.data.first_names }}<div class="text-muted">{{ r.data.matricule|default:"matricule auto" }}</div></td>
+    <td><span class="tag {% if r.status == 'error' %}warn{% elif r.status == 'duplicate' %}off{% endif %}">{{ r.get_status_display }}</span></td>
+    <td>{% for e in r.errors %}<div class="text-danger">{{ e }}</div>{% endfor %}{% for w in r.warnings %}<div class="text-warning-emphasis">{{ w }}</div>{% endfor %}
+      {% if r.status == 'duplicate' %}
+        {% if r.diff.fill %}<details><summary>Champs vides complétables ({{ r.diff.fill|length }})</summary><div class="mono">{{ r.diff.fill }}</div></details>{% endif %}
+        {% if r.diff.conflicts %}<details><summary>Valeurs différentes — jamais modifiées ({{ r.diff.conflicts|length }})</summary><div class="mono">{{ r.diff.conflicts }}</div></details>{% endif %}
+      {% endif %}</td>
+    <td>
+      {% if r.status == 'error' %}<span class="text-muted">Ignorée</span>
+      {% elif r.status == 'duplicate' %}<select class="form-select form-select-sm" name="decision_{{ r.pk }}"><option value="skip" {% if r.decision == 'skip' %}selected{% endif %}>Ignorer</option><option value="fill_blanks" {% if r.decision == 'fill_blanks' %}selected{% endif %}>Compléter les champs vides</option></select>
+      {% else %}<select class="form-select form-select-sm" name="decision_{{ r.pk }}"><option value="create" {% if r.decision == 'create' %}selected{% endif %}>Créer</option><option value="skip" {% if r.decision == 'skip' %}selected{% endif %}>Ignorer</option></select>{% endif %}</td>
+  </tr>{% empty %}<tr><td colspan="5" class="text-center text-muted py-3">Aucune ligne pour ce filtre.</td></tr>{% endfor %}</tbody></table>
+{% if truncated %}<p class="small text-muted">Affichage limité aux 500 premières lignes de ce filtre ; les autres conservent leur décision par défaut.</p>{% endif %}
+<div class="card card-body">
+  <p class="mb-2">À l'import : <strong>{{ summary.to_create }}</strong> création(s), <strong>{{ summary.to_fill }}</strong> dossier(s) à compléter, le reste ignoré. Les dossiers existants ne sont jamais écrasés.</p>
+  <div class="form-check mb-3"><input class="form-check-input" type="checkbox" name="confirm" id="confirm"><label class="form-check-label" for="confirm">J'ai vérifié la prévisualisation et je confirme l'importation.</label></div>
+  <div class="d-flex gap-2 flex-wrap">
+    <button class="btn btn-primary" name="action" value="commit">Importer</button>
+    <button class="btn btn-outline-secondary" name="action" value="save">Enregistrer les décisions</button>
+    <a class="btn btn-outline-secondary" href="{% url 'employees:import_mapping' batch.pk %}">Revoir les colonnes</a>
+    <button class="btn btn-outline-danger" name="action" value="abandon" onclick="return confirm('Abandonner cet import ?')">Abandonner</button>
+  </div>
+</div>
+</form>
+{% endblock %}

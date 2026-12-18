@@ -1,0 +1,40 @@
+{% extends "base.html" %}{% load ui %}
+{% block title %}{{ object.name }} — SIRH ESA{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-start mb-3">
+  <div><h1 class="h3 mb-0">{{ object.name }}</h1><span class="mono text-muted">{{ object.code }}</span>
+    {% if object.is_archived %}<span class="tag off ms-2">Archivé</span>{% elif not object.is_active %}<span class="tag warn ms-2">Inactif</span>{% endif %}</div>
+  <div class="d-flex gap-2">
+    {% if can_update and not object.is_archived %}<a class="btn btn-outline-secondary" href="{% url 'core:client_update' object.pk %}">Modifier</a>{% endif %}
+    {% if can_archive and not object.is_archived %}
+      <form method="post" action="{% url 'core:client_archive' object.pk %}" onsubmit="return confirm('Archiver ce client ?')">{% csrf_token %}<button class="btn btn-outline-danger">Archiver</button></form>{% endif %}
+  </div>
+</div>
+<div class="row g-3">
+  <div class="col-lg-6"><div class="card card-body"><h2 class="h6">Informations</h2>
+    <dl class="row mb-0 small">
+      <dt class="col-5">IFU</dt><dd class="col-7 mono">{{ object.tax_id|default:"—" }}</dd>
+      <dt class="col-5">RCCM</dt><dd class="col-7 mono">{{ object.trade_register|default:"—" }}</dd>
+      <dt class="col-5">Email</dt><dd class="col-7">{{ object.email|default:"—" }}</dd>
+      <dt class="col-5">Téléphone</dt><dd class="col-7">{{ object.phone|default:"—" }}</dd>
+      <dt class="col-5">Adresse</dt><dd class="col-7">{{ object.address|default:"—"|linebreaksbr }}</dd>
+      <dt class="col-5">Délai de paiement</dt><dd class="col-7">{{ object.payment_terms_days }} jours</dd>
+      <dt class="col-5">TVA</dt><dd class="col-7">{% if object.vat_applicable %}Assujetti{% else %}Non assujetti{% endif %}</dd>
+      <dt class="col-5">Conditions / notes</dt><dd class="col-7">{{ object.notes|default:"—"|linebreaksbr }}</dd>
+    </dl></div></div>
+  <div class="col-lg-6"><div class="card"><div class="card-header bg-transparent fw-semibold">Contacts</div>
+    <ul class="list-group list-group-flush">
+      {% for c in contacts %}<li class="list-group-item d-flex justify-content-between align-items-start">
+        <div>{{ c.name }}{% if c.is_primary %} <span class="tag">Principal</span>{% endif %}<div class="small text-muted">{{ c.role }} {{ c.email }} {{ c.phone }}</div></div>
+        {% if can_update %}<form method="post" action="{% url 'core:client_contact_archive' object.pk c.pk %}">{% csrf_token %}<button class="btn btn-sm btn-outline-danger">Retirer</button></form>{% endif %}</li>
+      {% empty %}<li class="list-group-item text-muted">Aucun contact.</li>{% endfor %}
+    </ul>
+    {% if can_update and not object.is_archived %}
+    <form method="post" action="{% url 'core:client_contact_add' object.pk %}" class="card-body border-top" novalidate>{% csrf_token %}
+      <div class="row g-2">{% for f in contact_form %}<div class="col-md-6">{% if f.field.widget.input_type == 'checkbox' %}<div class="form-check mt-2">{{ f|bs }}<label class="form-check-label" for="{{ f.id_for_label }}">{{ f.label }}</label></div>{% else %}<label class="form-label small mb-0" for="{{ f.id_for_label }}">{{ f.label }}</label>{{ f|bs }}{% endif %}</div>{% endfor %}</div>
+      <button class="btn btn-sm btn-primary mt-3">Ajouter le contact</button>
+    </form>{% endif %}
+  </div></div>
+</div>
+<p class="small text-muted mt-3">Les collaborateurs affectés, les missions et la facturation s'afficheront ici avec les modules contrats et portage.</p>
+{% endblock %}

@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Rapport d'import — SIRH ESA{% endblock %}
+{% block content %}
+<h1 class="h3 mb-3">Rapport d'importation — 4/4</h1>
+<p class="text-muted">{{ batch.original_name }} · {{ batch.get_status_display }}{% if batch.committed_at %} le {{ batch.committed_at|date:"d/m/Y H:i" }}{% endif %}</p>
+{% if batch.status == 'committed' %}
+<div class="row g-2 mb-3">
+  <div class="col-6 col-md-3"><div class="card card-body py-2"><div class="stat">{{ summary.created }}</div><div class="small text-muted">Dossiers créés</div></div></div>
+  <div class="col-6 col-md-3"><div class="card card-body py-2"><div class="stat">{{ summary.filled }}</div><div class="small text-muted">Dossiers complétés</div></div></div>
+  <div class="col-6 col-md-3"><div class="card card-body py-2"><div class="stat">{{ summary.skipped }}</div><div class="small text-muted">Lignes ignorées</div></div></div>
+</div>
+<a class="btn btn-outline-secondary mb-3" href="{% url 'employees:import_report_csv' batch.pk %}"><i class="bi bi-download"></i> Exporter le rapport (CSV)</a>
+<table class="table align-middle bg-white border rounded small"><thead><tr><th>Ligne</th><th>Collaborateur</th><th>Résultat</th><th>Détail</th></tr></thead><tbody>
+  {% for r in rows %}<tr><td class="mono">{{ r.row_number }}</td><td>{{ r.data.last_name|upper }} {{ r.data.first_names }}</td>
+    <td><span class="tag {% if r.outcome == 'skipped' %}off{% endif %}">{% if r.outcome == 'created' %}Créé{% elif r.outcome == 'filled' %}Complété{% else %}Ignoré{% endif %}</span></td><td>{{ r.outcome_detail }}</td></tr>{% endfor %}</tbody></table>
+{% else %}<p>Cet import a été abandonné ; aucune donnée n'a été enregistrée.</p>{% endif %}
+<a class="btn btn-primary" href="{% url 'employees:list' %}">Voir les employés</a>
+{% endblock %}

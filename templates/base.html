@@ -19,6 +19,13 @@
       <a class="nav-item {% if nav == 'entities' %}active{% endif %}" href="{% url 'core:entity_list' %}"><i class="bi bi-building"></i> Entités</a>
       <a class="nav-item {% if nav == 'departments' %}active{% endif %}" href="{% url 'core:department_list' %}"><i class="bi bi-diagram-3"></i> Départements</a>
     {% endif %}
+    {% has_module rbac_modules 'employees' as m_emp %}
+    {% has_module rbac_modules 'clients' as m_cli %}
+    {% if m_emp or m_cli %}
+      <div class="group">Personnel</div>
+      {% if m_emp %}<a class="nav-item {% if nav == 'employees' %}active{% endif %}" href="{% url 'employees:list' %}"><i class="bi bi-person-vcard"></i> Employés</a>{% endif %}
+      {% if m_cli %}<a class="nav-item {% if nav == 'clients' %}active{% endif %}" href="{% url 'core:client_list' %}"><i class="bi bi-briefcase"></i> Clients</a>{% endif %}
+    {% endif %}
     {% has_module rbac_modules 'access' as m_access %}
     {% has_module rbac_modules 'audit' as m_audit %}
     {% if m_access or m_audit %}<div class="group">Administration</div>{% endif %}

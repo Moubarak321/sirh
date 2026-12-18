@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Client — SIRH ESA{% endblock %}
+{% block content %}
+<h1 class="h3 mb-3">{% if object %}Modifier « {{ object.name }} »{% else %}Nouveau client{% endif %}</h1>
+<form method="post" class="card card-body" novalidate>{% csrf_token %}
+  {% include "partials/_form.html" %}
+  <div class="mt-4 d-flex gap-2"><button class="btn btn-primary">Enregistrer</button><a class="btn btn-outline-secondary" href="{% url 'core:client_list' %}">Annuler</a></div>
+</form>
+{% endblock %}

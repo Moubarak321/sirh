@@ -1,0 +1,16 @@
+<table class="table align-middle bg-white border rounded">
+  <thead><tr><th>Code</th><th>Raison sociale</th><th>IFU</th><th>Contact</th><th>Statut</th><th></th></tr></thead>
+  <tbody>
+  {% for c in object_list %}
+    <tr>
+      <td class="mono">{{ c.code }}</td>
+      <td><a href="{% url 'core:client_detail' c.pk %}">{{ c.name }}</a></td>
+      <td class="mono">{{ c.tax_id|default:"—" }}</td>
+      <td class="small">{{ c.email }}<br>{{ c.phone }}</td>
+      <td>{% if c.is_archived %}<span class="tag off">Archivé</span>{% elif c.is_active %}<span class="tag">Actif</span>{% else %}<span class="tag warn">Inactif</span>{% endif %}</td>
+      <td class="text-end">{% if c.is_archived %}<form method="post" action="{% url 'core:client_restore' c.pk %}" class="d-inline">{% csrf_token %}<button class="btn btn-sm btn-outline-secondary">Restaurer</button></form>{% endif %}</td>
+    </tr>
+  {% empty %}<tr><td colspan="6" class="text-center text-muted py-4">Aucun client.</td></tr>{% endfor %}
+  </tbody>
+</table>
+{% include "partials/_pagination.html" %}

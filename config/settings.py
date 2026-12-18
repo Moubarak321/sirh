@@ -7,7 +7,6 @@ from dotenv import load_dotenv
 BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env", override=True)
 
-
 def env_bool(name, default=False):
     return os.environ.get(name, "1" if default else "0").lower() in ("1", "true", "yes", "on")
 
@@ -33,6 +32,7 @@ INSTALLED_APPS = [
     "simple_history",
     "axes",
     "apps.core",
+    "apps.employees",
     "apps.accounts",
     "apps.audit",
 ]
@@ -134,6 +134,12 @@ STATICFILES_DIRS = [BASE_DIR / "static"]
 STATIC_ROOT = BASE_DIR / "staticfiles"
 MEDIA_URL = "media/"
 MEDIA_ROOT = BASE_DIR / "media"
+# Documents RH : stockage PRIVÉ, jamais servi directement par le serveur web (téléchargement via une vue contrôlée).
+PRIVATE_MEDIA_ROOT = Path(os.environ.get("PRIVATE_MEDIA_ROOT", BASE_DIR / "private_media"))
+DOCUMENT_MAX_BYTES = 10 * 1024 * 1024
+IMPORT_MAX_BYTES = 5 * 1024 * 1024
+IMPORT_MAX_ROWS = 5000
+EMPLOYEE_MATRICULE_FORMAT = "ESA-{:05d}"
 
 # Téléversements : limites de base (contrôle du type fait dans les validateurs de fichiers)
 DATA_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024

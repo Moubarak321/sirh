@@ -55,8 +55,9 @@ def get_grants(user):
 
 
 def clear_cache(user):
-    if hasattr(user, "_rbac_grants"):
-        del user._rbac_grants
+    for attr in ("_rbac_grants", "_rbac_team"):
+        if hasattr(user, attr):
+            delattr(user, attr)
 
 
 def department_subtree_ids(department_id):
@@ -71,13 +72,28 @@ def department_subtree_ids(department_id):
 
 
 def subordinate_employee_ids(user):
-    """Employés relevant de l'utilisateur (hiérarchie). Branché sur ``employees`` à l'étape 3b ; vide avant."""
-    return set()
+    """Identifiants des employés placés sous la responsabilité de l'utilisateur (subordonnés directs et indirects).
+
+    Résolu par la hiérarchie ``Employee.manager`` à partir du dossier lié au compte ; mis en cache sur l'instance.
+    """
+    cached = getattr(user, "_rbac_team", None)
+    if cached is not None:
+        return cached
+    from apps.employees.models import Employee
+
+    root = getattr(user, "employee_id", None)
+    team, frontier = set(), [root] if root else []
+    while frontier:
+        children = list(Employee.all_objects.filter(manager_id__in=frontier).values_list("pk", flat=True))
+        frontier = [c for c in children if c not in team and c != root]
+        team.update(frontier)
+    user._rbac_team = team
+    return team
 
 
 def _match(grant, ctx, user):
-    if grant.scope_type == "global":
-        return True
+    if grant.scope_type == "global" or ctx.get("unscoped"):
+        return True  # donnée de référence (clients…) : toute attribution de la permission suffit
     if grant.scope_type == "entity":
         return ctx.get("entity_id") is not None and ctx["entity_id"] == grant.entity_id
     if grant.scope_type == "department":
@@ -114,7 +130,7 @@ def visible_modules(user):
     return {code.split(".")[0] for code in get_grants(user) if code.endswith(".view")}
 
 
-def scope_queryset(user, code, qs, *, entity=None, department=None, employee=None):
+def scope_queryset(user, code, qs, *, entity=None, department=None, employee=None, unscoped=False):
     """Restreint ``qs`` aux objets du périmètre de l'utilisateur pour la permission ``code``.
 
     ``entity`` / ``department`` / ``employee`` : chemins de lookup vers ces champs (ex. ``"entity"``, ``"pk"``).
@@ -123,6 +139,8 @@ def scope_queryset(user, code, qs, *, entity=None, department=None, employee=Non
     grants = get_grants(user).get(code)
     if not grants:
         return qs.none()
+    if unscoped:
+        return qs
     q = Q()
     for g in grants:
         if g.scope_type == "global":

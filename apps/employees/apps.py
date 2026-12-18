@@ -1,0 +1,7 @@
+from django.apps import AppConfig
+
+
+class EmployeesConfig(AppConfig):
+    name = "apps.employees"
+    label = "employees"
+    verbose_name = "Dossiers employés"
