@@ -1,0 +1,3 @@
+{% extends "base.html" %}{% block content %}
+<h1 class="h3">Accès refusé</h1><p class="text-muted">Vous n'avez pas l'habilitation nécessaire pour cette action.</p>
+<a href="{% url 'core:dashboard' %}" class="btn btn-outline-secondary">Retour</a>{% endblock %}

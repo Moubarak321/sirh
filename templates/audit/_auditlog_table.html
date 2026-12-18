@@ -1,0 +1,17 @@
+<table class="table align-middle bg-white border rounded small">
+  <thead><tr><th>Date</th><th>Utilisateur</th><th>Opération</th><th>Enregistrement</th><th>Détail</th></tr></thead>
+  <tbody>
+  {% for e in object_list %}
+    <tr>
+      <td class="mono">{{ e.at|date:"d/m/Y H:i:s" }}</td>
+      <td>{{ e.user_label|default:"système" }}<div class="text-muted mono">{{ e.ip|default:"" }}</div></td>
+      <td><span class="tag {% if e.action == 'login_failed' %}warn{% endif %}">{{ e.get_action_display }}</span></td>
+      <td>{{ e.object_repr }}<div class="text-muted">{{ e.model }} {{ e.object_id }}</div></td>
+      <td>{% if e.before or e.after %}<details><summary>Voir</summary>
+        {% if e.before %}<div class="mono text-danger">avant : {{ e.before }}</div>{% endif %}
+        {% if e.after %}<div class="mono text-success">après : {{ e.after }}</div>{% endif %}</details>{% endif %}</td>
+    </tr>
+  {% empty %}<tr><td colspan="5" class="text-center text-muted py-4">Aucune entrée.</td></tr>{% endfor %}
+  </tbody>
+</table>
+{% include "partials/_pagination.html" %}

@@ -1,0 +1,10 @@
+{% load ui %}{% qs request as querystring %}
+{% if is_paginated %}
+<nav class="d-flex justify-content-between align-items-center mt-3">
+  <span class="small text-muted">Page {{ page_obj.number }} / {{ paginator.num_pages }} — {{ paginator.count }} résultat(s)</span>
+  <div class="btn-group btn-group-sm">
+    {% if page_obj.has_previous %}<a class="btn btn-outline-secondary" href="?{{ querystring }}page={{ page_obj.previous_page_number }}">Précédent</a>{% endif %}
+    {% if page_obj.has_next %}<a class="btn btn-outline-secondary" href="?{{ querystring }}page={{ page_obj.next_page_number }}">Suivant</a>{% endif %}
+  </div>
+</nav>
+{% endif %}

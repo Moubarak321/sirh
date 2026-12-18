@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Rôles — SIRH ESA{% endblock %}
+{% block content %}
+<h1 class="h3 mb-3">Rôles et permissions</h1>
+<table class="table align-middle bg-white border rounded">
+  <thead><tr><th>Code</th><th>Rôle</th><th>Périmètre par défaut</th><th></th></tr></thead>
+  <tbody>
+  {% for r in object_list %}<tr><td class="mono">{{ r.code }}</td><td>{{ r.label }}</td><td>{{ r.default_scope_type }}</td>
+    <td class="text-end"><a class="btn btn-sm btn-outline-secondary" href="{% url 'accounts:role_detail' r.pk %}">Permissions</a></td></tr>{% endfor %}
+  </tbody>
+</table>
+{% endblock %}

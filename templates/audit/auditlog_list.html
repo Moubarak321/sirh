@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Journal d'audit — SIRH ESA{% endblock %}
+{% block content %}
+<h1 class="h3 mb-3">Journal d'audit</h1>
+<form class="row g-2 mb-3" hx-get="{% url 'audit:list' %}" hx-target="#table" hx-trigger="change, input delay:300ms">
+  <div class="col-md-3"><input class="form-control" type="search" name="q" placeholder="Utilisateur ou enregistrement…" value="{{ filters.q }}"></div>
+  <div class="col-md-2"><select class="form-select" name="module"><option value="">Tous modules</option>{% for m in modules %}<option value="{{ m }}" {% if filters.module == m %}selected{% endif %}>{{ m }}</option>{% endfor %}</select></div>
+  <div class="col-md-2"><select class="form-select" name="action"><option value="">Toutes opérations</option>{% for v, l in actions %}<option value="{{ v }}" {% if filters.action == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+  <div class="col-md-2"><input class="form-control" type="date" name="from" value="{{ filters.from }}"></div>
+  <div class="col-md-2"><input class="form-control" type="date" name="to" value="{{ filters.to }}"></div>
+</form>
+<div id="table">{% include "audit/_auditlog_table.html" %}</div>
+{% endblock %}

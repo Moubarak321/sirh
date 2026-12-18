@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Départements — SIRH ESA{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1 class="h3 mb-0">Départements et services</h1>
+  {% if can_create %}<a class="btn btn-primary" href="{% url 'core:department_create' %}"><i class="bi bi-plus-lg"></i> Nouveau</a>{% endif %}
+</div>
+<form class="d-flex gap-2 mb-3" method="get">
+  <select class="form-select" style="max-width:280px" name="entity" onchange="this.form.submit()">
+    <option value="">Toutes les entités</option>
+    {% for e in entities %}<option value="{{ e.pk }}" {% if request.GET.entity == e.pk|stringformat:"s" %}selected{% endif %}>{{ e.name }}</option>{% endfor %}
+  </select>
+  <button class="btn btn-outline-secondary" name="archived" value="{% if show_archived %}0{% else %}1{% endif %}">{% if show_archived %}Voir les actifs{% else %}Voir les archivés{% endif %}</button>
+</form>
+<table class="table align-middle bg-white border rounded">
+  <thead><tr><th>Nom</th><th>Entité</th><th>Type</th><th>Rattaché à</th><th></th></tr></thead>
+  <tbody>
+  {% for d in object_list %}
+    <tr><td>{{ d.name }}</td><td>{{ d.entity.name }}</td><td>{{ d.get_kind_display }}</td><td>{{ d.parent.name|default:"—" }}</td>
+      <td class="text-end">
+        {% if d.is_archived %}
+          <form method="post" action="{% url 'core:department_restore' d.pk %}" class="d-inline">{% csrf_token %}<button class="btn btn-sm btn-outline-secondary">Restaurer</button></form>
+        {% else %}
+          <a class="btn btn-sm btn-outline-secondary" href="{% url 'core:department_update' d.pk %}">Modifier</a>
+          <form method="post" action="{% url 'core:department_archive' d.pk %}" class="d-inline" onsubmit="return confirm('Archiver ?')">{% csrf_token %}<button class="btn btn-sm btn-outline-danger">Archiver</button></form>
+        {% endif %}
+      </td></tr>
+  {% empty %}<tr><td colspan="5" class="text-center text-muted py-4">Aucun département.</td></tr>{% endfor %}
+  </tbody>
+</table>
+{% include "partials/_pagination.html" %}
+{% endblock %}

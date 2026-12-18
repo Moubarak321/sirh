@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Utilisateurs — SIRH ESA{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1 class="h3 mb-0">Utilisateurs</h1>
+  {% if can_create %}<a class="btn btn-primary" href="{% url 'accounts:user_create' %}"><i class="bi bi-plus-lg"></i> Nouvel utilisateur</a>{% endif %}
+</div>
+<input class="form-control mb-3" style="max-width:320px" type="search" name="q" placeholder="Rechercher (nom, email)…" value="{{ request.GET.q }}"
+       hx-get="{% url 'accounts:user_list' %}" hx-trigger="input changed delay:300ms" hx-target="#table">
+<div id="table">{% include "accounts/_user_table.html" %}</div>
+{% endblock %}

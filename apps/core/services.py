@@ -1,0 +1,86 @@
+"""Services métier de l'organisation : toutes les écritures sur entités et départements passent ici."""
+from django.core.exceptions import ValidationError
+from django.db import transaction
+
+from apps.accounts import rbac
+
+from .models import Department, Entity
+
+
+def _apply(instance, fields):
+    for name, value in fields.items():
+        setattr(instance, name, value)
+    instance.full_clean()
+    instance.save()
+    return instance
+
+
+# --- Entités -------------------------------------------------------------------------------------------------------
+
+@transaction.atomic
+def create_entity(actor, **fields):
+    rbac.require(actor, "entities.create")
+    return _apply(Entity(), fields)
+
+
+@transaction.atomic
+def update_entity(actor, entity, **fields):
+    rbac.require(actor, "entities.update", entity)
+    return _apply(entity, fields)
+
+
+@transaction.atomic
+def archive_entity(actor, entity):
+    """Archive une entité. Refusé tant qu'elle porte des départements actifs (les employés et contrats seront contrôlés dès 3b)."""
+    rbac.require(actor, "entities.archive", entity)
+    if entity.departments.exists():
+        raise ValidationError("Archivez ou déplacez d'abord les départements de cette entité.")
+    entity.archive()
+    return entity
+
+
+@transaction.atomic
+def restore_entity(actor, entity):
+    rbac.require(actor, "entities.archive", entity)
+    entity.restore()
+    return entity
+
+
+# --- Départements ---------------------------------------------------------------------------------------------------
+
+@transaction.atomic
+def create_department(actor, **fields):
+    dept = Department(**{k: v for k, v in fields.items() if k in ("entity", "parent", "name", "kind")})
+    rbac.require(actor, "entities.create", dept)
+    dept.full_clean()
+    dept.save()
+    return dept
+
+
+@transaction.atomic
+def update_department(actor, dept, **fields):
+    rbac.require(actor, "entities.update", dept)
+    new_entity = fields.get("entity", dept.entity)
+    if new_entity.pk != dept.entity_id and dept.children.exists():
+        raise ValidationError("Déplacez ou archivez d'abord les sous-services avant de changer d'entité.")
+    _apply(dept, fields)
+    rbac.require(actor, "entities.update", dept)  # le nouveau périmètre doit lui aussi être autorisé
+    return dept
+
+
+@transaction.atomic
+def archive_department(actor, dept):
+    rbac.require(actor, "entities.archive", dept)
+    if dept.children.exists():
+        raise ValidationError("Ce département contient des sous-services actifs.")
+    dept.archive()
+    return dept
+
+
+@transaction.atomic
+def restore_department(actor, dept):
+    rbac.require(actor, "entities.archive", dept)
+    if dept.entity.is_archived:
+        raise ValidationError("Restaurez d'abord l'entité.")
+    dept.restore()
+    return dept

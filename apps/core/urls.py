@@ -1,0 +1,19 @@
+from django.urls import path
+
+from . import views
+
+app_name = "core"
+urlpatterns = [
+    path("", views.DashboardView.as_view(), name="dashboard"),
+    path("entites/", views.EntityListView.as_view(), name="entity_list"),
+    path("entites/nouvelle/", views.EntityCreateView.as_view(), name="entity_create"),
+    path("entites/<int:pk>/", views.EntityDetailView.as_view(), name="entity_detail"),
+    path("entites/<int:pk>/modifier/", views.EntityUpdateView.as_view(), name="entity_update"),
+    path("entites/<int:pk>/archiver/", views.EntityArchiveView.as_view(), name="entity_archive"),
+    path("entites/<int:pk>/restaurer/", views.EntityRestoreView.as_view(), name="entity_restore"),
+    path("departements/", views.DepartmentListView.as_view(), name="department_list"),
+    path("departements/nouveau/", views.DepartmentCreateView.as_view(), name="department_create"),
+    path("departements/<int:pk>/modifier/", views.DepartmentUpdateView.as_view(), name="department_update"),
+    path("departements/<int:pk>/archiver/", views.DepartmentArchiveView.as_view(), name="department_archive"),
+    path("departements/<int:pk>/restaurer/", views.DepartmentRestoreView.as_view(), name="department_restore"),
+]

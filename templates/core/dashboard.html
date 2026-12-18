@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Tableau de bord — SIRH ESA{% endblock %}
+{% block content %}
+<h1 class="h3 mb-4">Tableau de bord</h1>
+{% load ui %}{% has_module rbac_modules 'entities' as m_entities %}
+{% if not m_entities and user_count is None %}<p class="text-muted">Bienvenue. Les modules disponibles pour votre profil apparaîtront ici au fil du déploiement.</p>{% endif %}
+<div class="row g-3 mb-4">
+  {% if m_entities %}
+  <div class="col-sm-6 col-lg-3"><div class="card card-body"><div class="stat">{{ entity_count }}</div><div class="text-muted small mt-1">Entités actives</div></div></div>
+  <div class="col-sm-6 col-lg-3"><div class="card card-body"><div class="stat">{{ department_count }}</div><div class="text-muted small mt-1">Départements et services</div></div></div>
+  {% endif %}
+  {% if user_count is not None %}<div class="col-sm-6 col-lg-3"><div class="card card-body"><div class="stat">{{ user_count }}</div><div class="text-muted small mt-1">Comptes actifs</div></div></div>{% endif %}
+</div>
+{% if m_entities %}<div class="card"><div class="card-header bg-transparent fw-semibold">Entités</div>
+  <ul class="list-group list-group-flush">
+    {% for e in entities %}<li class="list-group-item d-flex justify-content-between"><a href="{% url 'core:entity_detail' e.pk %}">{{ e.name }}</a><span class="mono text-muted">{{ e.code }}</span></li>
+    {% empty %}<li class="list-group-item text-muted">Aucune entité dans votre périmètre.</li>{% endfor %}
+  </ul>
+</div>{% endif %}
+{% endblock %}

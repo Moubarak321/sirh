@@ -1,0 +1,241 @@
+from django.contrib import messages
+from django.contrib.auth.mixins import LoginRequiredMixin
+from django.db.models import Q
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.shortcuts import get_object_or_404, redirect
+from django.urls import reverse, reverse_lazy
+from django.views import View
+from django.views.generic import CreateView, DetailView, ListView, TemplateView, UpdateView
+
+from apps.accounts import rbac
+from apps.accounts.mixins import RbacRequiredMixin
+from apps.accounts.models import User
+
+from . import services
+from .forms import DepartmentForm, EntityForm
+from .models import Department, Entity
+
+
+def _flash_validation_error(request, exc):
+    msgs = exc.messages if hasattr(exc, "messages") else [str(exc)]
+    for m in msgs:
+        messages.error(request, m)
+
+
+class DashboardView(LoginRequiredMixin, TemplateView):
+    """Tableau de bord de départ, ouvert à tout utilisateur connecté : chiffres réels, restreints à son périmètre."""
+
+    template_name = "core/dashboard.html"
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        u = self.request.user
+        entities = rbac.scope_queryset(u, "entities.view", Entity.objects.all(), entity="pk")
+        depts = rbac.scope_queryset(u, "entities.view", Department.objects.all(), entity="entity", department="pk")
+        ctx.update(
+            entity_count=entities.count(),
+            department_count=depts.count(),
+            user_count=User.objects.filter(is_active=True).count() if rbac.has_perm(u, "access.view") else None,
+            entities=entities.order_by("name")[:6],
+        )
+        return ctx
+
+
+# --- Entités -------------------------------------------------------------------------------------------------------
+
+class EntityListView(RbacRequiredMixin, ListView):
+    permission_required = "entities.view"
+    scope_lookups = {"entity": "pk"}
+    paginate_by = 25
+    template_name = "core/entity_list.html"
+
+    def get_queryset(self):
+        show_archived = self.request.GET.get("archived") == "1"
+        self.queryset = Entity.all_objects.archived() if show_archived else Entity.objects.all()
+        qs = super().get_queryset()
+        q = self.request.GET.get("q", "").strip()
+        if q:
+            qs = qs.filter(Q(name__icontains=q) | Q(code__icontains=q))
+        return qs
+
+    def get_template_names(self):
+        return ["core/_entity_table.html"] if self.request.headers.get("HX-Request") else [self.template_name]
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        ctx["show_archived"] = self.request.GET.get("archived") == "1"
+        ctx["can_create"] = rbac.has_perm(self.request.user, "entities.create")
+        return ctx
+
+
+class EntityDetailView(RbacRequiredMixin, DetailView):
+    permission_required = "entities.view"
+    queryset = Entity.all_objects.all()
+    template_name = "core/entity_detail.html"
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        ctx["departments"] = self.object.departments.select_related("parent")
+        ctx["can_update"] = rbac.has_perm(self.request.user, "entities.update", self.object)
+        ctx["can_archive"] = rbac.has_perm(self.request.user, "entities.archive", self.object)
+        return ctx
+
+
+class _EntityFormMixin:
+    form_class = EntityForm
+    template_name = "core/entity_form.html"
+
+    def form_valid(self, form):
+        fields = {k: v for k, v in form.cleaned_data.items()}
+        # Un champ fichier vide ne doit pas effacer le logo existant
+        if not fields.get("logo") and form.instance.pk:
+            fields.pop("logo", None)
+        try:
+            self.object = self.save(fields)
+        except ValidationError as exc:
+            form.add_error(None, exc)
+            return self.form_invalid(form)
+        messages.success(self.request, "Entité enregistrée.")
+        return redirect("core:entity_detail", pk=self.object.pk)
+
+
+class EntityCreateView(_EntityFormMixin, RbacRequiredMixin, CreateView):
+    permission_required = "entities.create"
+    model = Entity
+
+    def save(self, fields):
+        return services.create_entity(self.request.user, **fields)
+
+
+class EntityUpdateView(_EntityFormMixin, RbacRequiredMixin, UpdateView):
+    permission_required = "entities.update"
+    model = Entity
+
+    def save(self, fields):
+        return services.update_entity(self.request.user, self.get_object(), **fields)
+
+
+class _ActionView(RbacRequiredMixin, View):
+    """Action POST (archiver/restaurer) : jamais déclenchée par GET."""
+
+    http_method_names = ["post"]
+    model = None
+    service = None
+    success_message = ""
+    redirect_name = ""
+
+    def post(self, request, pk):
+        obj = get_object_or_404(self.model.all_objects, pk=pk)
+        try:
+            self.service(request.user, obj)
+        except PermissionDenied:
+            raise
+        except ValidationError as exc:
+            _flash_validation_error(request, exc)
+        else:
+            messages.success(request, self.success_message)
+        return redirect(self.get_redirect(obj))
+
+    def get_redirect(self, obj):
+        return reverse(self.redirect_name)
+
+
+class EntityArchiveView(_ActionView):
+    permission_required = "entities.archive"
+    model = Entity
+    success_message = "Entité archivée."
+    redirect_name = "core:entity_list"
+
+    def service(self, actor, obj):
+        services.archive_entity(actor, obj)
+
+
+class EntityRestoreView(_ActionView):
+    permission_required = "entities.archive"
+    model = Entity
+    success_message = "Entité restaurée."
+    redirect_name = "core:entity_list"
+
+    def service(self, actor, obj):
+        services.restore_entity(actor, obj)
+
+
+# --- Départements --------------------------------------------------------------------------------------------------
+
+class DepartmentListView(RbacRequiredMixin, ListView):
+    permission_required = "entities.view"
+    scope_lookups = {"entity": "entity", "department": "pk"}
+    paginate_by = 50
+    template_name = "core/department_list.html"
+
+    def get_queryset(self):
+        show_archived = self.request.GET.get("archived") == "1"
+        base = Department.all_objects.archived() if show_archived else Department.objects.all()
+        self.queryset = base.select_related("entity", "parent")
+        qs = super().get_queryset()
+        if self.request.GET.get("entity"):
+            qs = qs.filter(entity_id=self.request.GET["entity"])
+        return qs
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        ctx["show_archived"] = self.request.GET.get("archived") == "1"
+        ctx["entities"] = rbac.scope_queryset(self.request.user, "entities.view", Entity.objects.all(), entity="pk")
+        ctx["can_create"] = rbac.has_perm(self.request.user, "entities.create")
+        return ctx
+
+
+class _DepartmentFormMixin:
+    form_class = DepartmentForm
+    template_name = "core/department_form.html"
+    success_url = reverse_lazy("core:department_list")
+
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs["entities"] = rbac.scope_queryset(self.request.user, self.permission_required, Entity.objects.all(), entity="pk")
+        return kwargs
+
+    def form_valid(self, form):
+        try:
+            self.object = self.save(dict(form.cleaned_data))
+        except ValidationError as exc:
+            form.add_error(None, exc)
+            return self.form_invalid(form)
+        messages.success(self.request, "Département enregistré.")
+        return redirect(self.success_url)
+
+
+class DepartmentCreateView(_DepartmentFormMixin, RbacRequiredMixin, CreateView):
+    permission_required = "entities.create"
+    model = Department
+
+    def save(self, fields):
+        return services.create_department(self.request.user, **fields)
+
+
+class DepartmentUpdateView(_DepartmentFormMixin, RbacRequiredMixin, UpdateView):
+    permission_required = "entities.update"
+    model = Department
+
+    def save(self, fields):
+        return services.update_department(self.request.user, self.get_object(), **fields)
+
+
+class DepartmentArchiveView(_ActionView):
+    permission_required = "entities.archive"
+    model = Department
+    success_message = "Département archivé."
+    redirect_name = "core:department_list"
+
+    def service(self, actor, obj):
+        services.archive_department(actor, obj)
+
+
+class DepartmentRestoreView(_ActionView):
+    permission_required = "entities.archive"
+    model = Department
+    success_message = "Département restauré."
+    redirect_name = "core:department_list"
+
+    def service(self, actor, obj):
+        services.restore_department(actor, obj)

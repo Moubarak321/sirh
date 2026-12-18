@@ -1,0 +1,15 @@
+{% load ui %}
+{% if form.non_field_errors %}<div class="alert alert-danger py-2">{% for e in form.non_field_errors %}{{ e }}<br>{% endfor %}</div>{% endif %}
+<div class="row g-3">
+{% for field in form %}
+  <div class="{% if field.name == 'address' %}col-12{% else %}col-md-6{% endif %}">
+    {% if field.field.widget.input_type == 'checkbox' %}
+      <div class="form-check mt-4">{{ field|bs }}<label class="form-check-label" for="{{ field.id_for_label }}">{{ field.label }}</label></div>
+    {% else %}
+      <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field|bs }}
+    {% endif %}
+    {% for e in field.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}
+    {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+  </div>
+{% endfor %}
+</div>

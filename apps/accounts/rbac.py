@@ -1,0 +1,150 @@
+"""Moteur d'autorisation : rôles + permissions + périmètres.
+
+API :
+  - ``has_perm(user, "payroll.view", obj=None)``  : module-level si ``obj`` est None, sinon contrôle du périmètre sur l'objet.
+  - ``require(user, code, obj=None)``              : lève ``PermissionDenied`` (à utiliser dans les services et API).
+  - ``scope_queryset(user, code, qs, entity=..., department=..., employee=...)`` : restreint un queryset au périmètre.
+
+Un objet expose son contexte via ``get_rbac_context()`` → ``{"entity_id", "department_id", "employee_id", "user_id"}``.
+Règle par défaut : DENY. Le rôle SA n'a aucun passe-droit : seules ses permissions comptent (séparation des tâches).
+"""
+from dataclasses import dataclass
+
+from django.core.exceptions import PermissionDenied
+from django.db.models import Q
+from django.utils import timezone
+
+
+@dataclass(frozen=True)
+class Grant:
+    scope_type: str
+    entity_id: int | None = None
+    department_id: int | None = None
+
+
+def _load_grants(user):
+    from .models import RolePermission, UserRole
+
+    today = timezone.localdate()
+    user_roles = list(
+        UserRole.objects.filter(user=user, role__archived_at__isnull=True)
+        .filter(Q(valid_from__isnull=True) | Q(valid_from__lte=today))
+        .filter(Q(valid_to__isnull=True) | Q(valid_to__gte=today))
+    )
+    by_role = {}
+    role_ids = {ur.role_id for ur in user_roles}
+    for rp in RolePermission.objects.filter(role_id__in=role_ids).select_related("permission"):
+        by_role.setdefault(rp.role_id, set()).add(rp.permission.code)
+    grants = {}
+    for ur in user_roles:
+        grant = Grant(ur.scope_type, ur.entity_id, ur.department_id)
+        for code in by_role.get(ur.role_id, ()):
+            grants.setdefault(code, set()).add(grant)
+    return grants
+
+
+def get_grants(user):
+    """Dictionnaire ``code -> {Grant}`` mis en cache sur l'instance utilisateur (une requête = une résolution)."""
+    if user is None or not getattr(user, "is_authenticated", False) or not user.is_active:
+        return {}
+    cached = getattr(user, "_rbac_grants", None)
+    if cached is None:
+        cached = _load_grants(user)
+        user._rbac_grants = cached
+    return cached
+
+
+def clear_cache(user):
+    if hasattr(user, "_rbac_grants"):
+        del user._rbac_grants
+
+
+def department_subtree_ids(department_id):
+    from apps.core.models import Department
+
+    ids, frontier = {department_id}, [department_id]
+    while frontier:
+        children = list(Department.all_objects.filter(parent_id__in=frontier).values_list("pk", flat=True))
+        frontier = [c for c in children if c not in ids]
+        ids.update(frontier)
+    return ids
+
+
+def subordinate_employee_ids(user):
+    """Employés relevant de l'utilisateur (hiérarchie). Branché sur ``employees`` à l'étape 3b ; vide avant."""
+    return set()
+
+
+def _match(grant, ctx, user):
+    if grant.scope_type == "global":
+        return True
+    if grant.scope_type == "entity":
+        return ctx.get("entity_id") is not None and ctx["entity_id"] == grant.entity_id
+    if grant.scope_type == "department":
+        dept = ctx.get("department_id")
+        return dept is not None and dept in department_subtree_ids(grant.department_id)
+    if grant.scope_type == "team":
+        emp = ctx.get("employee_id")
+        return emp is not None and emp in subordinate_employee_ids(user)
+    if grant.scope_type == "self":
+        if ctx.get("user_id") is not None and ctx["user_id"] == user.pk:
+            return True
+        emp = ctx.get("employee_id")
+        return emp is not None and emp == getattr(user, "employee_id", None)
+    return False
+
+
+def has_perm(user, code, obj=None):
+    grants = get_grants(user).get(code)
+    if not grants:
+        return False
+    if obj is None:
+        return True
+    ctx = obj.get_rbac_context() if hasattr(obj, "get_rbac_context") else {}
+    return any(_match(g, ctx, user) for g in grants)
+
+
+def require(user, code, obj=None):
+    if not has_perm(user, code, obj):
+        raise PermissionDenied(f"Permission requise : {code}")
+
+
+def visible_modules(user):
+    """Modules pour lesquels l'utilisateur a au moins la consultation (pour le menu)."""
+    return {code.split(".")[0] for code in get_grants(user) if code.endswith(".view")}
+
+
+def scope_queryset(user, code, qs, *, entity=None, department=None, employee=None):
+    """Restreint ``qs`` aux objets du périmètre de l'utilisateur pour la permission ``code``.
+
+    ``entity`` / ``department`` / ``employee`` : chemins de lookup vers ces champs (ex. ``"entity"``, ``"pk"``).
+    Un type de périmètre sans chemin correspondant ne donne accès à rien (refus par défaut).
+    """
+    grants = get_grants(user).get(code)
+    if not grants:
+        return qs.none()
+    q = Q()
+    for g in grants:
+        if g.scope_type == "global":
+            return qs
+        if g.scope_type == "entity" and entity:
+            q |= Q(**{entity: g.entity_id})
+        elif g.scope_type == "department" and department:
+            q |= Q(**{f"{department}__in": department_subtree_ids(g.department_id)})
+        elif g.scope_type == "team" and employee:
+            q |= Q(**{f"{employee}__in": subordinate_employee_ids(user)})
+        elif g.scope_type == "self" and employee and getattr(user, "employee_id", None):
+            q |= Q(**{employee: user.employee_id})
+    return qs.filter(q) if q else qs.none()
+
+
+def grant_system_admin(user):
+    """Attribue le rôle SA en périmètre global (amorçage / ``createsuperuser``). Sans acteur, volontairement."""
+    from .models import Role, ScopeType, UserRole
+    from .seed import ensure_roles
+
+    ensure_roles()
+    role = Role.objects.get(code="SA")
+    if not UserRole.objects.filter(user=user, role=role, scope_type=ScopeType.GLOBAL).exists():
+        UserRole.objects.create(user=user, role=role, scope_type=ScopeType.GLOBAL)
+    clear_cache(user)

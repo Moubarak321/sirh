@@ -1,0 +1,13 @@
+<table class="table align-middle bg-white border rounded">
+  <thead><tr><th>Utilisateur</th><th>Rôles</th><th>Statut</th></tr></thead>
+  <tbody>
+  {% for u in object_list %}
+    <tr>
+      <td><a href="{% url 'accounts:user_detail' u.pk %}">{{ u }}</a><div class="small text-muted">{{ u.email }}</div></td>
+      <td>{% for ur in u.user_roles.all %}{% if not ur.archived_at %}<span class="tag me-1">{{ ur.role.code }}</span>{% endif %}{% endfor %}</td>
+      <td>{% if u.is_active %}<span class="tag">Actif</span>{% else %}<span class="tag off">Désactivé</span>{% endif %}{% if u.must_change_password %} <span class="tag warn">MdP temporaire</span>{% endif %}</td>
+    </tr>
+  {% empty %}<tr><td colspan="3" class="text-center text-muted py-4">Aucun utilisateur.</td></tr>{% endfor %}
+  </tbody>
+</table>
+{% include "partials/_pagination.html" %}

@@ -1,0 +1,48 @@
+{% load static ui %}<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}SIRH ESA{% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'vendor/bootstrap/bootstrap.min.css' %}">
+  <link rel="stylesheet" href="{% static 'vendor/icons/bootstrap-icons.min.css' %}">
+  <link rel="stylesheet" href="{% static 'css/esa.css' %}">
+</head>
+<body hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
+<div class="layout">
+  <nav class="sidebar" aria-label="Navigation principale">
+    <a class="brand" href="{% url 'core:dashboard' %}">SIRH ESA<small>Ressources humaines</small></a>
+    <a class="nav-item {% if nav == 'dashboard' %}active{% endif %}" href="{% url 'core:dashboard' %}"><i class="bi bi-speedometer2"></i> Tableau de bord</a>
+    {% has_module rbac_modules 'entities' as m_entities %}
+    {% if m_entities %}
+      <div class="group">Organisation</div>
+      <a class="nav-item {% if nav == 'entities' %}active{% endif %}" href="{% url 'core:entity_list' %}"><i class="bi bi-building"></i> Entités</a>
+      <a class="nav-item {% if nav == 'departments' %}active{% endif %}" href="{% url 'core:department_list' %}"><i class="bi bi-diagram-3"></i> Départements</a>
+    {% endif %}
+    {% has_module rbac_modules 'access' as m_access %}
+    {% has_module rbac_modules 'audit' as m_audit %}
+    {% if m_access or m_audit %}<div class="group">Administration</div>{% endif %}
+    {% if m_access %}
+      <a class="nav-item {% if nav == 'users' %}active{% endif %}" href="{% url 'accounts:user_list' %}"><i class="bi bi-people"></i> Utilisateurs</a>
+      <a class="nav-item {% if nav == 'roles' %}active{% endif %}" href="{% url 'accounts:role_list' %}"><i class="bi bi-shield-lock"></i> Rôles et permissions</a>
+    {% endif %}
+    {% if m_audit %}
+      <a class="nav-item {% if nav == 'audit' %}active{% endif %}" href="{% url 'audit:list' %}"><i class="bi bi-journal-text"></i> Journal d'audit</a>
+    {% endif %}
+  </nav>
+  <div class="main">
+    <div class="topbar">
+      <span class="text-muted small">{{ request.user }}</span>
+      <a class="btn btn-sm btn-outline-secondary" href="{% url 'accounts:password_change' %}">Mot de passe</a>
+      <form method="post" action="{% url 'accounts:logout' %}">{% csrf_token %}<button class="btn btn-sm btn-outline-secondary">Déconnexion</button></form>
+    </div>
+    {% for message in messages %}
+      <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags }}{% endif %} py-2" role="alert">{{ message }}</div>
+    {% endfor %}
+    {% block content %}{% endblock %}
+  </div>
+</div>
+<script src="{% static 'vendor/bootstrap/bootstrap.bundle.min.js' %}"></script>
+<script src="{% static 'vendor/htmx/htmx.min.js' %}"></script>
+</body>
+</html>

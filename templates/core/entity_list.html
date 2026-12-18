@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Entités — SIRH ESA{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1 class="h3 mb-0">Entités</h1>
+  {% if can_create %}<a class="btn btn-primary" href="{% url 'core:entity_create' %}"><i class="bi bi-plus-lg"></i> Nouvelle entité</a>{% endif %}
+</div>
+<div class="d-flex gap-2 mb-3">
+  <input class="form-control" style="max-width:320px" type="search" name="q" placeholder="Rechercher (nom, code)…" value="{{ request.GET.q }}"
+         hx-get="{% url 'core:entity_list' %}" hx-trigger="input changed delay:300ms" hx-target="#table" hx-include="[name=archived]">
+  <a class="btn btn-outline-secondary" href="?{% if not show_archived %}archived=1{% endif %}">{% if show_archived %}Voir les actives{% else %}Voir les archivées{% endif %}</a>
+  <input type="hidden" name="archived" value="{% if show_archived %}1{% endif %}">
+</div>
+<div id="table">{% include "core/_entity_table.html" %}</div>
+{% endblock %}

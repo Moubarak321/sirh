@@ -1,0 +1,17 @@
+<table class="table align-middle bg-white border rounded">
+  <thead><tr><th>Code</th><th>Nom</th><th>Contact</th><th>Statut</th><th></th></tr></thead>
+  <tbody>
+  {% for e in object_list %}
+    <tr>
+      <td class="mono">{{ e.code }}</td>
+      <td><a href="{% url 'core:entity_detail' e.pk %}">{{ e.name }}</a><div class="small text-muted">{{ e.legal_name }}</div></td>
+      <td class="small">{{ e.email }}<br>{{ e.phone }}</td>
+      <td>{% if e.is_archived %}<span class="tag off">Archivée</span>{% elif e.is_active %}<span class="tag">Active</span>{% else %}<span class="tag warn">Désactivée</span>{% endif %}</td>
+      <td class="text-end">{% if e.is_archived %}
+        <form method="post" action="{% url 'core:entity_restore' e.pk %}" class="d-inline">{% csrf_token %}<button class="btn btn-sm btn-outline-secondary">Restaurer</button></form>
+      {% endif %}</td>
+    </tr>
+  {% empty %}<tr><td colspan="5" class="text-center text-muted py-4">Aucune entité.</td></tr>{% endfor %}
+  </tbody>
+</table>
+{% include "partials/_pagination.html" %}

@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}{{ object.name }} — SIRH ESA{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-start mb-3">
+  <div class="d-flex gap-3 align-items-center">
+    {% if object.logo %}<img src="{{ object.logo.url }}" alt="" style="height:56px">{% endif %}
+    <div><h1 class="h3 mb-0">{{ object.name }}</h1><span class="mono text-muted">{{ object.code }}</span>
+      {% if object.is_archived %}<span class="tag off ms-2">Archivée</span>{% elif not object.is_active %}<span class="tag warn ms-2">Désactivée</span>{% endif %}</div>
+  </div>
+  <div class="d-flex gap-2">
+    {% if can_update and not object.is_archived %}<a class="btn btn-outline-secondary" href="{% url 'core:entity_update' object.pk %}">Modifier</a>{% endif %}
+    {% if can_archive and not object.is_archived %}
+      <form method="post" action="{% url 'core:entity_archive' object.pk %}" onsubmit="return confirm('Archiver cette entité ?')">{% csrf_token %}<button class="btn btn-outline-danger">Archiver</button></form>
+    {% endif %}
+  </div>
+</div>
+<div class="row g-3">
+  <div class="col-lg-6"><div class="card card-body"><h2 class="h6">Identité</h2>
+    <dl class="row mb-0 small">
+      <dt class="col-5">Dénomination légale</dt><dd class="col-7">{{ object.legal_name|default:"—" }}</dd>
+      <dt class="col-5">IFU</dt><dd class="col-7 mono">{{ object.tax_id|default:"—" }}</dd>
+      <dt class="col-5">RCCM</dt><dd class="col-7 mono">{{ object.trade_register|default:"—" }}</dd>
+      <dt class="col-5">N° employeur CNSS</dt><dd class="col-7 mono">{{ object.cnss_employer_number|default:"—" }}</dd>
+      <dt class="col-5">Email</dt><dd class="col-7">{{ object.email|default:"—" }}</dd>
+      <dt class="col-5">Téléphone</dt><dd class="col-7">{{ object.phone|default:"—" }}</dd>
+      <dt class="col-5">Adresse</dt><dd class="col-7">{{ object.address|default:"—"|linebreaksbr }}</dd>
+    </dl></div></div>
+  <div class="col-lg-6"><div class="card"><div class="card-header bg-transparent fw-semibold">Départements et services</div>
+    <ul class="list-group list-group-flush">
+      {% for d in departments %}<li class="list-group-item d-flex justify-content-between">{{ d.name }}<span class="small text-muted">{{ d.get_kind_display }}{% if d.parent %} · {{ d.parent.name }}{% endif %}</span></li>
+      {% empty %}<li class="list-group-item text-muted">Aucun département.</li>{% endfor %}
+    </ul></div></div>
+</div>
+{% endblock %}

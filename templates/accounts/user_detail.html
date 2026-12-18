@@ -1,0 +1,39 @@
+{% extends "base.html" %}{% load ui %}
+{% block title %}{{ object }} — SIRH ESA{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-start mb-3">
+  <div><h1 class="h3 mb-0">{{ object }}</h1><span class="text-muted">{{ object.email }}</span>
+    {% if not object.is_active %}<span class="tag off ms-2">Désactivé</span>{% endif %}</div>
+  {% if can_update and not is_self %}
+    <form method="post" action="{% url 'accounts:user_toggle_active' object.pk %}">{% csrf_token %}
+      <button class="btn btn-outline-{% if object.is_active %}danger{% else %}success{% endif %}">{% if object.is_active %}Désactiver{% else %}Réactiver{% endif %}</button></form>
+  {% endif %}
+</div>
+<div class="card mb-4"><div class="card-header bg-transparent fw-semibold">Rôles et périmètres</div>
+  <table class="table mb-0 align-middle">
+    <thead><tr><th>Rôle</th><th>Périmètre</th><th>Validité</th><th></th></tr></thead>
+    <tbody>
+    {% for ur in assignments %}
+      <tr {% if ur.archived_at %}class="text-muted"{% endif %}>
+        <td>{{ ur.role.label }}</td>
+        <td>{{ ur.get_scope_type_display }}{% if ur.entity %} : {{ ur.entity.name }}{% endif %}{% if ur.department %} : {{ ur.department.name }}{% endif %}</td>
+        <td class="small">{{ ur.valid_from|date:"d/m/Y"|default:"…" }} → {{ ur.valid_to|date:"d/m/Y"|default:"…" }}</td>
+        <td class="text-end">{% if ur.archived_at %}<span class="tag off">Retiré</span>{% elif can_update and not is_self %}
+          <form method="post" action="{% url 'accounts:user_revoke_role' object.pk ur.pk %}" onsubmit="return confirm('Retirer cette attribution ?')">{% csrf_token %}<button class="btn btn-sm btn-outline-danger">Retirer</button></form>{% endif %}</td>
+      </tr>
+    {% empty %}<tr><td colspan="4" class="text-muted text-center py-3">Aucun rôle attribué.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+{% if can_update and not is_self %}
+<div class="card"><div class="card-header bg-transparent fw-semibold">Attribuer un rôle</div>
+  <form method="post" action="{% url 'accounts:user_assign_role' object.pk %}" class="card-body" novalidate>{% csrf_token %}
+    <div class="row g-3">
+      {% for field in assign_form %}<div class="col-md-4"><label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field|bs }}</div>{% endfor %}
+    </div>
+    <p class="small text-muted mt-3 mb-2">« Une entité » exige le champ Entité ; « Un département » exige le champ Département.</p>
+    <button class="btn btn-primary">Attribuer</button>
+  </form>
+</div>
+{% elif is_self %}<p class="small text-muted">Vous ne pouvez pas modifier vos propres habilitations.</p>{% endif %}
+{% endblock %}
