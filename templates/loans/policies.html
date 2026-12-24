@@ -1,0 +1,16 @@
+{% extends "base.html" %}{% load ui %}
+{% block title %}Conditions des prêts — SIRH ESA{% endblock %}
+{% block content %}
+<h1 class="h3 mb-2">Conditions des prêts et acomptes</h1>
+<p class="text-muted small">Paramétrables sans intervention technique. Valeurs de départ : manuel RH ESA-MRH-01 v10.4 (§8.6 et §8.9), à valider par les RH et la comptabilité. Une politique validée est figée : créez une nouvelle version pour la faire évoluer.</p>
+{% for p in policies %}<div class="card mb-3"><div class="card-header bg-transparent d-flex justify-content-between align-items-center"><span class="fw-semibold">{{ p.get_category_display }} <span class="text-muted small">dès {{ p.valid_from|date:"d/m/Y" }}{% if p.valid_to %} jusqu'au {{ p.valid_to|date:"d/m/Y" }}{% endif %}</span></span>
+  {% if p.validated_at %}<span class="tag">Validée le {{ p.validated_at|date:"d/m/Y" }}</span>{% else %}<span class="tag warn">À valider</span>{% endif %}</div>
+  <div class="card-body small">{% if can_edit and not p.validated_at %}<form method="post" action="{% url 'loans:policy_update' p.pk %}" novalidate>{% csrf_token %}<div class="row g-2">{% for f in forms|dict_get:p.pk %}<div class="col-md-3"><label class="form-label small mb-0" for="{{ f.id_for_label }}">{{ f.label }}</label>{{ f|bs }}</div>{% endfor %}</div>
+    <button class="btn btn-sm btn-primary mt-2">Enregistrer</button> <button class="btn btn-sm btn-outline-primary mt-2" name="action" value="validate">Valider cette politique</button></form>
+  {% else %}<dl class="row mb-2"><dt class="col-md-3">Ancienneté</dt><dd class="col-md-9">{{ p.min_seniority_months }} mois · contrat restant ≥ {{ p.min_remaining_contract_months }} mois · {{ p.get_prior_loan_rule_display }}</dd>
+    <dt class="col-md-3">Plafonds</dt><dd class="col-md-9">{% if p.max_net_salary_months %}{{ p.max_net_salary_months }} mois de net{% endif %}{% if p.max_base_salary_pct %}{{ p.max_base_salary_pct }} % du salaire de base{% endif %}{% if p.max_installment_pct_net %} · échéance ≤ {{ p.max_installment_pct_net }} % du net{% endif %}</dd>
+    <dt class="col-md-3">Coût</dt><dd class="col-md-9">{{ p.annual_interest_pct }} %/an · frais {{ p.setup_fee|floatformat:0 }} FCFA · {{ p.get_interest_method_display }}</dd>
+    <dt class="col-md-3">Durée</dt><dd class="col-md-9">≤ {{ p.max_duration_months }} mois, différé ≤ {{ p.max_deferral_months }} mois</dd></dl>
+    {% if can_edit %}<form method="post" action="{% url 'loans:policy_update' p.pk %}">{% csrf_token %}<button class="btn btn-sm btn-outline-secondary" name="action" value="new_version">Créer une nouvelle version</button></form>{% endif %}{% endif %}
+  <div class="text-muted mt-2">{{ p.source }}</div></div></div>{% endfor %}
+{% endblock %}

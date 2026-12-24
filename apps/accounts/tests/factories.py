@@ -113,3 +113,52 @@ def make_client(code="acme", name="ACME SA"):
     from apps.core.models import Client
 
     return Client.objects.create(code=code, name=name)
+
+
+# --- Congés, prêts, circuits ----------------------------------------------------------------------------------------
+
+def next_weekday(days_ahead, weekday=0):
+    """Premier jour de semaine ``weekday`` (0 = lundi) au moins ``days_ahead`` jours après aujourd'hui."""
+    d = datetime.date.today() + datetime.timedelta(days=days_ahead)
+    while d.weekday() != weekday:
+        d += datetime.timedelta(days=1)
+    return d
+
+
+def make_team(entity=None, tag="team"):
+    """Équipe de test complète pour les circuits : un employé, son responsable, et les approbateurs de chaque étape."""
+    from apps.accounts.models import UserRole  # noqa: F401
+
+    entity = entity or make_entity("team", "Équipe test")
+    mgr_emp = make_employee(entity, "Chef", "Marc", hire_date=datetime.date(2020, 1, 1))
+    emp = make_employee(entity, "Agent", "Awa", manager=mgr_emp, hire_date=datetime.date.today() - datetime.timedelta(days=600))
+    from types import SimpleNamespace
+
+    return SimpleNamespace(**dict(
+        entity=entity, mgr_emp=mgr_emp, emp=emp,
+        rrh=make_user(f"rrh@{tag}.test", [("RRH", "global", None)]),
+        mgr=make_user(f"mgr@{tag}.test", [("RO", "team", None)], employee=mgr_emp),
+        re=make_user(f"re@{tag}.test", [("RE", "entity", entity)]),
+        dg=make_user(f"dg@{tag}.test", [("DG", "global", None)]),
+        rcf=make_user(f"rcf@{tag}.test", [("RCF", "global", None)]),
+        emp_user=make_user(f"emp@{tag}.test", [("EMP", "self", None)], employee=emp),
+        grh=make_user(f"grh@{tag}.test", [("GRH", "entity", entity)]),
+    ))
+
+
+def soon_weekday():
+    """Prochain jour de semaine (lundi–vendredi) strictement après aujourd'hui : toujours en deçà d'un préavis de 5 jours ouvrés."""
+    d = datetime.date.today() + datetime.timedelta(days=1)
+    while d.weekday() > 4:
+        d += datetime.timedelta(days=1)
+    return d
+
+
+def last_weekday(back=1):
+    """``back``-ième jour de semaine (lundi–vendredi) strictement avant aujourd'hui."""
+    d, n = datetime.date.today(), 0
+    while n < back:
+        d -= datetime.timedelta(days=1)
+        if d.weekday() <= 4:
+            n += 1
+    return d

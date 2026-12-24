@@ -31,3 +31,8 @@ def qs(request):
     params.pop("page", None)
     encoded = params.urlencode()
     return f"{encoded}&" if encoded else ""
+
+
+@register.filter
+def dict_get(mapping, key):
+    return mapping.get(key)

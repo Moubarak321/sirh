@@ -54,8 +54,33 @@ def get_grants(user):
     return cached
 
 
+def get_user_roles(user):
+    """Liste de ``(code_rôle, Grant)`` pour les attributions en cours de l'utilisateur (mise en cache sur l'instance)."""
+    if user is None or not getattr(user, "is_authenticated", False) or not user.is_active:
+        return []
+    cached = getattr(user, "_rbac_roles", None)
+    if cached is None:
+        from .models import UserRole
+
+        today = timezone.localdate()
+        qs = (
+            UserRole.objects.filter(user=user, role__archived_at__isnull=True).select_related("role")
+            .filter(Q(valid_from__isnull=True) | Q(valid_from__lte=today))
+            .filter(Q(valid_to__isnull=True) | Q(valid_to__gte=today))
+        )
+        cached = [(ur.role.code, Grant(ur.scope_type, ur.entity_id, ur.department_id)) for ur in qs]
+        user._rbac_roles = cached
+    return cached
+
+
+def matches_scope(user, grant, obj):
+    """Le périmètre de ``grant`` couvre-t-il ``obj`` ? (réservé aux moteurs de circuits d'approbation)"""
+    ctx = obj.get_rbac_context() if hasattr(obj, "get_rbac_context") else {}
+    return _match(grant, ctx, user)
+
+
 def clear_cache(user):
-    for attr in ("_rbac_grants", "_rbac_team"):
+    for attr in ("_rbac_grants", "_rbac_team", "_rbac_roles"):
         if hasattr(user, attr):
             delattr(user, attr)
 
@@ -121,6 +146,11 @@ def has_perm(user, code, obj=None):
         return True
     ctx = obj.get_rbac_context() if hasattr(obj, "get_rbac_context") else {}
     return any(_match(g, ctx, user) for g in grants)
+
+
+def has_global_perm(user, code):
+    """La permission est-elle détenue en périmètre GLOBAL ? (réglages communs à toutes les entités)"""
+    return any(g.scope_type == "global" for g in get_grants(user).get(code, ()))
 
 
 def require(user, code, obj=None):

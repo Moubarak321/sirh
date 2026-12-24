@@ -1,0 +1,10 @@
+<table class="table align-middle bg-white border rounded small">
+  <thead><tr><th>Collaborateur</th><th>Nature</th><th>Période</th><th>Jours</th><th>Statut</th></tr></thead><tbody>
+  {% for r in object_list %}<tr>
+    <td><a href="{% url 'leaves:request_detail' r.pk %}">{{ r.employee.full_name }}</a></td>
+    <td>{{ r.leave_type.label }}</td>
+    <td>{{ r.start_date|date:"d/m/Y" }} → {{ r.end_date|date:"d/m/Y" }}</td>
+    <td>{{ r.days }}{% if r.hours %} <span class="text-muted">({{ r.hours }} h)</span>{% endif %}</td>
+    <td><span class="tag {% if r.status == 'submitted' %}warn{% elif r.status == 'refused' or r.status == 'cancelled' %}off{% endif %}">{{ r.get_status_display }}</span></td></tr>
+  {% empty %}<tr><td colspan="5" class="text-center text-muted py-4">Aucune demande.</td></tr>{% endfor %}</tbody></table>
+{% include "partials/_pagination.html" %}

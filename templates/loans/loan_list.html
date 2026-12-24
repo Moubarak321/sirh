@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Prêts et acomptes — SIRH ESA{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3"><h1 class="h3 mb-0">Prêts et acomptes</h1>
+  <div class="d-flex gap-2"><a class="btn btn-outline-secondary" href="{% url 'loans:policies' %}">Conditions</a>{% if can_create %}<a class="btn btn-primary" href="{% url 'loans:request' %}"><i class="bi bi-plus-lg"></i> Nouvelle demande</a>{% endif %}</div></div>
+<form class="row g-2 mb-3" method="get">
+  <div class="col-md-4"><input class="form-control" type="search" name="q" placeholder="N°, nom…" value="{{ filters.q }}"></div>
+  <div class="col-md-3"><select class="form-select" name="status"><option value="">Tous statuts</option>{% for v, l in statuses %}<option value="{{ v }}" {% if filters.status == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+  <div class="col-md-3"><select class="form-select" name="category"><option value="">Toutes natures</option>{% for v, l in categories %}<option value="{{ v }}" {% if filters.category == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+  <div class="col-md-2"><button class="btn btn-outline-secondary w-100">Filtrer</button></div></form>
+<table class="table align-middle bg-white border rounded small"><thead><tr><th>N°</th><th>Collaborateur</th><th>Nature</th><th class="text-end">Montant</th><th>Statut</th></tr></thead><tbody>
+{% for l in object_list %}<tr><td class="mono"><a href="{% url 'loans:detail' l.pk %}">{{ l.number }}</a></td><td>{{ l.employee.full_name }}</td><td>{{ l.get_category_display }}</td>
+  <td class="text-end mono">{{ l.granted_amount|default:l.requested_amount|floatformat:0 }}</td><td><span class="tag {% if l.status == 'requested' or l.status == 'approved' %}warn{% elif l.status == 'rejected' or l.status == 'cancelled' or l.status == 'settled' %}off{% endif %}">{{ l.get_status_display }}</span></td></tr>
+{% empty %}<tr><td colspan="5" class="text-center text-muted py-4">Aucun prêt ni acompte.</td></tr>{% endfor %}</tbody></table>
+{% include "partials/_pagination.html" %}
+{% endblock %}

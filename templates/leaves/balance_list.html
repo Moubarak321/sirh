@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Soldes de congés — SIRH ESA{% endblock %}
+{% block content %}
+<h1 class="h3 mb-3">Soldes de congés</h1>
+<form class="mb-3" method="get"><input class="form-control" style="max-width:320px" type="search" name="q" placeholder="Nom, matricule…" value="{{ q }}"></form>
+<table class="table align-middle bg-white border rounded small"><thead><tr><th>Collaborateur</th><th>Entité</th><th class="text-end">Solde (jours)</th></tr></thead><tbody>
+{% for e in rows %}<tr><td><a href="{% url 'leaves:balance_detail' e.pk %}">{{ e.full_name }}</a></td><td>{{ e.home_entity.name }}</td><td class="text-end mono">{{ e.total|default:"0" }}</td></tr>
+{% empty %}<tr><td colspan="3" class="text-center text-muted py-4">Aucun collaborateur.</td></tr>{% endfor %}</tbody></table>
+{% endblock %}

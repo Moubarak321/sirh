@@ -182,6 +182,10 @@ class ContractEndView(_ContractAction):
         if not form.is_valid():
             raise form_errors(form)
         services.end_contract(request.user, contract, ended_on=form.cleaned_data["ended_on"], reason=form.cleaned_data["reason"])
+        from apps.loans.services import outstanding_for_employee
+
+        for loan, due in outstanding_for_employee(contract.employee):
+            messages.warning(request, f"Prêt {loan.number} en cours : {due:,.0f} FCFA exigibles à la rupture du contrat (solde de tout compte).".replace(",", " "))
 
 
 class ContractRenewView(_ContractAction):

@@ -9,7 +9,8 @@
   <div class="col-sm-6 col-lg-3"><div class="card card-body"><div class="stat">{{ entity_count }}</div><div class="text-muted small mt-1">Entités actives</div></div></div>
   <div class="col-sm-6 col-lg-3"><div class="card card-body"><div class="stat">{{ department_count }}</div><div class="text-muted small mt-1">Départements et services</div></div></div>
   {% endif %}
-  {% if alert_counts %}<div class="col-sm-6 col-lg-3"><a class="text-decoration-none" href="{% url 'contracts:alerts' %}"><div class="card card-body"><div class="stat" {% if alert_counts.overdue or alert_counts.critical %}style="color:#a33"{% endif %}>{{ alert_counts.total }}</div><div class="text-muted small mt-1">Alertes d'échéance{% if alert_counts.overdue %} · {{ alert_counts.overdue }} échue(s){% endif %}</div></div></a></div>{% endif %}
+  {% if pending_approvals %}<div class="col-sm-6 col-lg-3"><a class="text-decoration-none" href="{% url 'core:approvals' %}"><div class="card card-body"><div class="stat">{{ pending_approvals }}</div><div class="text-muted small mt-1">Demandes à valider</div></div></a></div>{% endif %}
+  {% if alert_counts %}<div class="col-sm-6 col-lg-3"><a class="text-decoration-none" href="{% url 'contracts:alerts' %}"><div class="card card-body"><div class="stat" {% if alert_counts.overdue or alert_counts.critical %}style="color:#C00000"{% endif %}>{{ alert_counts.total }}</div><div class="text-muted small mt-1">Alertes d'échéance{% if alert_counts.overdue %} · {{ alert_counts.overdue }} échue(s){% endif %}</div></div></a></div>{% endif %}
   {% if user_count is not None %}<div class="col-sm-6 col-lg-3"><div class="card card-body"><div class="stat">{{ user_count }}</div><div class="text-muted small mt-1">Comptes actifs</div></div></div>{% endif %}
 </div>
 {% if m_entities %}<div class="card"><div class="card-header bg-transparent fw-semibold">Entités</div>

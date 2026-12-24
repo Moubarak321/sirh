@@ -1,0 +1,13 @@
+{% extends "base.html" %}{% load ui %}
+{% block title %}Solde — {{ emp.full_name }}{% endblock %}
+{% block content %}
+<h1 class="h3 mb-1">Solde de congés — {{ emp.full_name }}</h1>
+<p class="text-muted small">Le solde est la somme du journal ci-dessous (jamais saisi directement). Jours en cours de validation : {{ reserved }}.</p>
+<div class="row g-3 mb-3"><div class="col-md-3"><div class="card card-body"><div class="stat">{{ balance }}</div><div class="small text-muted mt-1">jours disponibles (hors demandes en cours)</div></div></div>
+{% for y, t in by_year.items %}<div class="col-md-2"><div class="card card-body"><div class="stat" style="font-size:1.6rem">{{ t }}</div><div class="small text-muted mt-1">acquis {{ y }}</div></div></div>{% endfor %}</div>
+<table class="table align-middle bg-white border rounded small"><thead><tr><th>Date</th><th>Nature</th><th>Année</th><th class="text-end">Jours</th><th>Détail</th></tr></thead><tbody>
+{% for e in entries %}<tr><td>{{ e.effective_date|date:"d/m/Y" }}</td><td>{{ e.get_kind_display }}</td><td>{{ e.year }}</td><td class="text-end mono {% if e.delta < 0 %}text-danger{% endif %}">{{ e.delta }}</td><td>{{ e.reason }}{% if e.request %} <a href="{{ e.request.get_absolute_url }}">demande</a>{% endif %}</td></tr>
+{% empty %}<tr><td colspan="5" class="text-center text-muted py-3">Aucune écriture.</td></tr>{% endfor %}</tbody></table>
+{% if can_adjust %}<form method="post" action="{% url 'leaves:balance_adjust' emp.pk %}" class="card card-body" novalidate>{% csrf_token %}<h2 class="h6">Ajustement manuel (solde d'ouverture, régularisation)</h2>
+  <div class="row g-2">{% for f in adjust_form %}<div class="col-md-4"><label class="form-label small mb-0" for="{{ f.id_for_label }}">{{ f.label }}</label>{{ f|bs }}</div>{% endfor %}</div><button class="btn btn-sm btn-primary mt-2" style="max-width:160px">Enregistrer</button></form>{% endif %}
+{% endblock %}

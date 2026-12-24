@@ -1,0 +1,16 @@
+{% extends "base.html" %}{% load ui %}
+{% block title %}Paramètres congés — SIRH ESA{% endblock %}
+{% block content %}
+<h1 class="h3 mb-3">Paramètres des congés</h1>
+<div class="card mb-3"><div class="card-header bg-transparent fw-semibold">Acquisition des congés</div>
+<table class="table mb-0 align-middle small"><thead><tr><th>Entité</th><th>Jours / mois</th><th>Période</th><th>Source</th><th>Validation</th></tr></thead><tbody>
+{% for p in policies %}<tr><td>{{ p.entity.name|default:"Défaut (toutes)" }}</td><td class="mono">{{ p.accrual_days_per_month }}</td><td>{{ p.valid_from|date:"d/m/Y" }} → {{ p.valid_to|date:"d/m/Y"|default:"…" }}</td><td class="text-muted">{{ p.source }}</td>
+  <td>{% if p.validated_at %}<span class="tag">Validée par {{ p.validated_by }} le {{ p.validated_at|date:"d/m/Y" }}</span>{% elif can_edit %}<form method="post" action="{% url 'leaves:policy_validate' p.pk %}">{% csrf_token %}<button class="btn btn-sm btn-outline-primary">Valider</button></form>{% else %}<span class="tag warn">À valider RH</span>{% endif %}</td></tr>{% endfor %}</tbody></table>
+{% if can_edit %}<form method="post" action="{% url 'leaves:policy_save' %}" class="card-body border-top" novalidate>{% csrf_token %}<div class="row g-2">{% for f in policy_form %}<div class="col-md-3"><label class="form-label small mb-0" for="{{ f.id_for_label }}">{{ f.label }}</label>{{ f|bs }}</div>{% endfor %}</div><button class="btn btn-sm btn-primary mt-2" style="max-width:200px">Ajouter une politique</button></form>{% endif %}</div>
+{% if can_edit %}<div class="card mb-3 card-body"><h2 class="h6">Lancer l'acquisition d'un mois</h2><p class="small text-muted">Idempotent : un mois déjà crédité n'est jamais recrédité. À planifier chaque mois (<span class="mono">python manage.py accrue_leave</span>).</p>
+<form method="post" action="{% url 'leaves:run_accrual' %}" class="d-flex gap-2" novalidate>{% csrf_token %}{{ accrual_form.month|bs }}<button class="btn btn-primary">Créditer</button></form></div>{% endif %}
+<div class="card"><div class="card-header bg-transparent fw-semibold">Types de congés et permissions</div>
+<table class="table mb-0 align-middle small"><thead><tr><th>Nature</th><th>Rémunération</th><th>Décompté</th><th>Max</th><th>Justificatif</th><th>Notes</th></tr></thead><tbody>
+{% for t in types %}<tr><td>{{ t.label }}</td><td>{{ t.get_pay_rule_display }}</td><td>{% if t.deducts_balance %}oui{% else %}non{% endif %}</td><td>{{ t.max_days|default:"—" }}</td><td>{% if t.requires_proof %}sous {{ t.proof_deadline_days }} j{% else %}—{% endif %}</td><td class="text-muted">{{ t.notes }}</td></tr>{% endfor %}</tbody></table></div>
+<p class="small text-muted mt-3">Mode de décompte et acquisition d'un mois partiel : paramètres globaux (page Paramètres). Calendrier : <a href="{% url 'leaves:holidays' %}">jours fériés</a>.</p>
+{% endblock %}

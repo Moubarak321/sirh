@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Congés — SIRH ESA{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3"><h1 class="h3 mb-0">Demandes de congés et permissions</h1>
+  <div class="d-flex gap-2"><a class="btn btn-outline-secondary" href="{% url 'leaves:balances' %}">Soldes</a>
+  {% if can_create %}<a class="btn btn-primary" href="{% url 'leaves:request_create' %}"><i class="bi bi-plus-lg"></i> Nouvelle demande</a>{% endif %}</div></div>
+<form class="row g-2 mb-3" hx-get="{% url 'leaves:request_list' %}" hx-target="#table" hx-trigger="change, input delay:300ms">
+  <div class="col-md-4"><input class="form-control" type="search" name="q" placeholder="Nom, matricule…" value="{{ filters.q }}"></div>
+  <div class="col-md-3"><select class="form-select" name="status"><option value="">Tous statuts</option>{% for v, l in statuses %}<option value="{{ v }}" {% if filters.status == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+  <div class="col-md-3"><select class="form-select" name="type"><option value="">Toutes natures</option>{% for t in types %}<option value="{{ t.pk }}" {% if filters.type == t.pk|stringformat:"s" %}selected{% endif %}>{{ t.label }}</option>{% endfor %}</select></div>
+  <div class="col-md-2"><input class="form-control" type="number" name="year" placeholder="Année" value="{{ filters.year }}"></div>
+</form>
+<div id="table">{% include "leaves/_request_table.html" %}</div>
+{% endblock %}

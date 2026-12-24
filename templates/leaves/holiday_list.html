@@ -1,0 +1,13 @@
+{% extends "base.html" %}{% load ui %}
+{% block title %}Jours fériés — SIRH ESA{% endblock %}
+{% block content %}
+<h1 class="h3 mb-2">Jours fériés {{ year }}</h1>
+<p class="text-muted small">Chômés et payés, exclus du décompte des congés. Le calendrier n'est pas pré-rempli : saisissez les dates officielles de l'année (les fêtes mobiles dépendent du calendrier lunaire et des décrets).</p>
+<form class="mb-3" method="get"><input class="form-control" style="max-width:140px" type="number" name="year" value="{{ year }}" onchange="this.form.submit()"></form>
+<table class="table align-middle bg-white border rounded small" style="max-width:700px"><tbody>
+{% for h in holidays %}<tr><td>{{ h.date|date:"D d/m/Y" }}</td><td>{{ h.label }}</td><td>{{ h.entity.name|default:"Toutes entités" }}</td>
+  <td class="text-end">{% if can_edit %}<form method="post" action="{% url 'leaves:holiday_remove' h.pk %}">{% csrf_token %}<button class="btn btn-sm btn-outline-danger">Retirer</button></form>{% endif %}</td></tr>
+{% empty %}<tr><td class="text-center text-muted py-3">Aucun jour férié saisi pour {{ year }}.</td></tr>{% endfor %}</tbody></table>
+{% if can_edit %}<form method="post" action="{% url 'leaves:holiday_add' %}" class="card card-body" style="max-width:700px" novalidate>{% csrf_token %}
+  <div class="row g-2">{% for f in form %}<div class="col-md-4"><label class="form-label small mb-0" for="{{ f.id_for_label }}">{{ f.label }}</label>{{ f|bs }}</div>{% endfor %}</div><button class="btn btn-sm btn-primary mt-2" style="max-width:140px">Ajouter</button></form>{% endif %}
+{% endblock %}

@@ -1,5 +1,6 @@
 """Modèles de l'organisation : entités et départements, et briques de base communes à toute l'application."""
 from django.conf import settings
+from django.contrib.contenttypes.fields import GenericForeignKey
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import Q
@@ -273,3 +274,104 @@ class GlobalParameter(BaseModel):
 
     def __str__(self):
         return f"{self.key} = {self.value}"
+
+
+# --- Circuits d'approbation -------------------------------------------------------------------------------------
+
+class ApprovalFlow(BaseModel):
+    """Circuit de validation paramétrable (ex. ``leaves.standard``). Une version propre à une entité prime sur la version globale."""
+
+    key = models.CharField("clé", max_length=60)
+    label = models.CharField("libellé", max_length=150)
+    entity = models.ForeignKey(Entity, on_delete=models.PROTECT, null=True, blank=True, related_name="+", verbose_name="entité (vide = global)")
+    is_active = models.BooleanField("actif", default=True)
+
+    history = HistoricalRecords()
+
+    class Meta:
+        ordering = ["key", "entity_id"]
+        verbose_name = "circuit d'approbation"
+        constraints = [
+            models.UniqueConstraint(fields=["key"], condition=Q(entity__isnull=True, archived_at__isnull=True), name="uniq_global_flow_key"),
+            models.UniqueConstraint(fields=["key", "entity"], condition=Q(entity__isnull=False, archived_at__isnull=True), name="uniq_entity_flow_key"),
+        ]
+
+    def __str__(self):
+        return self.label
+
+    def active_steps(self):
+        return self.steps.filter(is_active=True).order_by("position")
+
+
+class ApprovalStep(BaseModel):
+    """Étape d'un circuit : approuvée par les titulaires de rôles listés (dans leur périmètre) ou par le supérieur direct."""
+
+    flow = models.ForeignKey(ApprovalFlow, on_delete=models.PROTECT, related_name="steps")
+    position = models.PositiveSmallIntegerField("ordre")
+    label = models.CharField("libellé", max_length=150)
+    role_codes = models.JSONField("rôles habilités", default=list)
+    include_direct_manager = models.BooleanField("supérieur hiérarchique direct habilité", default=False)
+    is_active = models.BooleanField("active", default=True)
+
+    history = HistoricalRecords()
+
+    class Meta:
+        ordering = ["flow", "position"]
+        verbose_name = "étape d'approbation"
+        constraints = [
+            models.UniqueConstraint(fields=["flow", "position"], condition=Q(archived_at__isnull=True), name="uniq_step_position_per_flow"),
+        ]
+
+    def __str__(self):
+        return f"{self.flow.key} #{self.position} {self.label}"
+
+
+class ApprovalRequest(BaseModel):
+    """Demande en cours de validation, rattachée à n'importe quel objet (congé, prêt…)."""
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "En attente"
+        APPROVED = "approved", "Approuvée"
+        REFUSED = "refused", "Refusée"
+        CANCELLED = "cancelled", "Annulée"
+
+    flow = models.ForeignKey(ApprovalFlow, on_delete=models.PROTECT, related_name="requests")
+    content_type = models.ForeignKey("contenttypes.ContentType", on_delete=models.PROTECT, related_name="+")
+    object_id = models.PositiveBigIntegerField()
+    target = GenericForeignKey("content_type", "object_id")
+    requester = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name="+")
+    current_position = models.PositiveSmallIntegerField(null=True, blank=True)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING, db_index=True)
+    submitted_at = models.DateTimeField(default=timezone.now)
+    closed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-submitted_at"]
+        indexes = [models.Index(fields=["content_type", "object_id"])]
+
+    def __str__(self):
+        return f"{self.flow.key} #{self.object_id} ({self.get_status_display()})"
+
+    def current_step(self):
+        if self.current_position is None:
+            return None
+        return self.flow.steps.filter(position=self.current_position, is_active=True).first()
+
+
+class ApprovalDecision(BaseModel):
+    class Decision(models.TextChoices):
+        APPROVED = "approved", "Approuvé"
+        REFUSED = "refused", "Refusé"
+        SKIPPED = "skipped", "Étape ignorée"
+        CANCELLED = "cancelled", "Annulé"
+
+    request = models.ForeignKey(ApprovalRequest, on_delete=models.PROTECT, related_name="decisions")
+    step_position = models.PositiveSmallIntegerField()
+    step_label = models.CharField(max_length=150)
+    decided_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name="+")
+    decision = models.CharField(max_length=10, choices=Decision.choices)
+    comment = models.TextField(blank=True)
+    decided_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["decided_at", "id"]

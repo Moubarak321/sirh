@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Circuits — SIRH ESA{% endblock %}
+{% block content %}
+<h1 class="h3 mb-2">Circuits de validation</h1>
+<p class="text-muted small">Qui valide chaque étape (rôles, dans leur périmètre, ou supérieur hiérarchique direct). Valeurs de départ : manuel RH ESA-MRH-01 v10.4. Un employé ne valide jamais sa propre demande ; une étape sans approbateur disponible est ignorée (sauf la dernière).</p>
+{% for flow in flows %}
+<div class="card mb-3"><div class="card-header bg-transparent fw-semibold">{{ flow.label }} <span class="mono text-muted small">{{ flow.key }}</span></div>
+<table class="table mb-0 align-middle small"><thead><tr><th>#</th><th>Étape</th><th>Rôles habilités</th><th>Supérieur direct</th><th>Active</th><th></th></tr></thead><tbody>
+{% for s in flow.steps.all %}<tr><form method="post" action="{% url 'core:approval_step_update' s.pk %}">{% csrf_token %}
+  <td>{{ s.position }}</td><td>{{ s.label }}</td>
+  <td>{% if can_update %}<select name="roles" multiple class="form-select form-select-sm" size="3">{% for r in roles %}<option value="{{ r.code }}" {% if r.code in s.role_codes %}selected{% endif %}>{{ r.code }}</option>{% endfor %}</select>{% else %}{{ s.role_codes|join:", " }}{% endif %}</td>
+  <td><input type="checkbox" class="form-check-input" name="manager" {% if s.include_direct_manager %}checked{% endif %} {% if not can_update %}disabled{% endif %}></td>
+  <td><input type="checkbox" class="form-check-input" name="active" {% if s.is_active %}checked{% endif %} {% if not can_update %}disabled{% endif %}></td>
+  <td>{% if can_update %}<button class="btn btn-sm btn-outline-secondary">Enregistrer</button>{% endif %}</td></form></tr>
+{% endfor %}</tbody></table></div>
+{% endfor %}
+{% endblock %}

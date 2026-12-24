@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Demande de congé — SIRH ESA{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-start mb-3">
+  <div><h1 class="h3 mb-0">{{ leave.leave_type.label }}</h1><a href="{% url 'employees:detail' leave.employee.pk %}">{{ leave.employee.full_name }}</a>
+    <span class="tag {% if leave.status == 'submitted' %}warn{% elif leave.status == 'refused' or leave.status == 'cancelled' %}off{% endif %} ms-2">{{ leave.get_status_display }}</span></div>
+  {% if can_cancel %}<form method="post" action="{% url 'leaves:request_cancel' leave.pk %}" onsubmit="return confirm('Annuler cette demande ?')" class="d-flex gap-2">{% csrf_token %}
+    <input class="form-control form-control-sm" name="reason" placeholder="Motif"><button class="btn btn-outline-danger btn-sm">Annuler</button></form>{% endif %}
+</div>
+<div class="row g-3">
+  <div class="col-lg-6"><div class="card card-body"><dl class="row mb-0 small">
+    <dt class="col-5">Période</dt><dd class="col-7">{{ leave.start_date|date:"d/m/Y" }}{% if leave.start_half %} (après-midi){% endif %} → {{ leave.end_date|date:"d/m/Y" }}{% if leave.end_half %} (midi){% endif %}</dd>
+    <dt class="col-5">Jours décomptés</dt><dd class="col-7">{{ leave.days }}{% if leave.hours %} ({{ leave.hours }} h){% endif %}</dd>
+    {% if leave.settlement %}<dt class="col-5">Imputation</dt><dd class="col-7">{{ leave.get_settlement_display }}</dd>{% endif %}
+    <dt class="col-5">Motif</dt><dd class="col-7">{{ leave.reason|default:"—"|linebreaksbr }}</dd>
+    {% if leave.proof_due_on %}<dt class="col-5">Justificatif avant le</dt><dd class="col-7">{{ leave.proof_due_on|date:"d/m/Y" }}</dd>{% endif %}
+    {% if balance is not None %}<dt class="col-5">Solde de congés</dt><dd class="col-7">{{ balance }} j</dd>{% endif %}
+  </dl></div>
+  <div class="card mt-3"><div class="card-header bg-transparent fw-semibold">Justificatifs</div><ul class="list-group list-group-flush small">
+    {% for a in attachments %}<li class="list-group-item d-flex justify-content-between"><span>{{ a.original_name }}</span><a href="{% url 'leaves:attachment_download' leave.pk a.pk %}">Télécharger</a></li>
+    {% empty %}<li class="list-group-item text-muted">Aucun justificatif.</li>{% endfor %}</ul>
+    {% if can_attach %}<form method="post" action="{% url 'leaves:attachment_upload' leave.pk %}" enctype="multipart/form-data" class="card-body border-top d-flex gap-2">{% csrf_token %}<input type="file" name="file" class="form-control form-control-sm" required><button class="btn btn-sm btn-outline-secondary">Ajouter</button></form>{% endif %}</div></div>
+  <div class="col-lg-6"><div class="card"><div class="card-header bg-transparent fw-semibold">Circuit de validation{% if approval %} — {{ approval.flow.label }}{% endif %}</div>
+    <ul class="list-group list-group-flush small">
+      {% for d in decisions %}<li class="list-group-item"><span class="tag {% if d.decision == 'refused' %}warn{% elif d.decision == 'skipped' or d.decision == 'cancelled' %}off{% endif %}">{{ d.get_decision_display }}</span> {{ d.step_label }}<div class="text-muted">{{ d.decided_by|default:"système" }} · {{ d.decided_at|date:"d/m/Y H:i" }}</div>{% if d.comment %}<div>« {{ d.comment }} »</div>{% endif %}</li>{% endfor %}
+      {% if current_step %}<li class="list-group-item bg-light">En attente : <strong>{{ current_step.label }}</strong></li>{% endif %}
+    </ul>
+    {% if can_decide %}<form method="post" action="{% url 'core:approval_decide' approval.pk %}" class="card-body border-top">{% csrf_token %}<input type="hidden" name="next" value="{{ leave.get_absolute_url }}">
+      <input class="form-control form-control-sm mb-2" name="comment" placeholder="Commentaire (obligatoire en cas de refus)">
+      <button class="btn btn-sm btn-primary" name="decision" value="approved">Approuver</button> <button class="btn btn-sm btn-outline-danger" name="decision" value="refused">Refuser</button></form>{% endif %}</div></div>
+</div>
+{% endblock %}

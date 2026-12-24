@@ -34,6 +34,8 @@ INSTALLED_APPS = [
     "apps.core",
     "apps.employees",
     "apps.contracts",
+    "apps.leaves",
+    "apps.loans",
     "apps.accounts",
     "apps.audit",
 ]

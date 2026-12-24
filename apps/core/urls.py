@@ -26,4 +26,8 @@ urlpatterns = [
     path("clients/<int:pk>/contacts/<int:contact_pk>/retirer/", views.ClientContactArchiveView.as_view(), name="client_contact_archive"),
     path("parametres/", views.ParameterListView.as_view(), name="parameters"),
     path("parametres/modifier/", views.ParameterUpdateView.as_view(), name="parameter_update"),
+    path("a-valider/", views.PendingApprovalsView.as_view(), name="approvals"),
+    path("a-valider/<int:pk>/decision/", views.ApprovalDecideView.as_view(), name="approval_decide"),
+    path("circuits/", views.ApprovalFlowListView.as_view(), name="approval_flows"),
+    path("circuits/etapes/<int:pk>/", views.ApprovalStepUpdateView.as_view(), name="approval_step_update"),
 ]

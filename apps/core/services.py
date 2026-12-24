@@ -157,3 +157,28 @@ def set_parameter(actor, key, value):
     param.full_clean()
     param.save()
     return param
+
+
+# --- Circuits d'approbation ---------------------------------------------------------------------------------------
+
+from .models import ApprovalStep  # noqa: E402
+
+
+@transaction.atomic
+def update_approval_step(actor, step, *, role_codes, include_direct_manager, is_active):
+    """Modifie les approbateurs d'une étape. Un circuit actif garde au moins une étape active et chaque étape active un approbateur."""
+    from apps.accounts.models import Role
+
+    rbac.require(actor, "access.update")
+    role_codes = sorted({c for c in role_codes if c})
+    known = set(Role.objects.filter(code__in=role_codes).values_list("code", flat=True))
+    if set(role_codes) - known:
+        raise ValidationError(f"Rôles inconnus : {', '.join(sorted(set(role_codes) - known))}")
+    if is_active and not role_codes and not include_direct_manager:
+        raise ValidationError("Une étape active doit avoir au moins un rôle ou le supérieur direct comme approbateur.")
+    others_active = step.flow.steps.filter(is_active=True).exclude(pk=step.pk).exists()
+    if not is_active and not others_active:
+        raise ValidationError("Un circuit doit conserver au moins une étape active.")
+    step.role_codes, step.include_direct_manager, step.is_active = role_codes, include_direct_manager, is_active
+    step.save()
+    return step

@@ -7,7 +7,7 @@
   <div class="col-6 col-md-2"><a class="text-decoration-none" href="?status=ok"><div class="card card-body py-2"><div class="stat" style="font-size:1.6rem">{{ summary.ok }}</div><div class="small text-muted">Valides</div></div></a></div>
   <div class="col-6 col-md-2"><a class="text-decoration-none" href="?status=warning"><div class="card card-body py-2"><div class="stat" style="font-size:1.6rem">{{ summary.warning }}</div><div class="small text-muted">Avertissements</div></div></a></div>
   <div class="col-6 col-md-2"><a class="text-decoration-none" href="?status=duplicate"><div class="card card-body py-2"><div class="stat" style="font-size:1.6rem">{{ summary.duplicate }}</div><div class="small text-muted">Doublons</div></div></a></div>
-  <div class="col-6 col-md-2"><a class="text-decoration-none" href="?status=error"><div class="card card-body py-2"><div class="stat" style="font-size:1.6rem;color:#a33">{{ summary.error }}</div><div class="small text-muted">Erreurs</div></div></a></div>
+  <div class="col-6 col-md-2"><a class="text-decoration-none" href="?status=error"><div class="card card-body py-2"><div class="stat" style="font-size:1.6rem;color:#C00000">{{ summary.error }}</div><div class="small text-muted">Erreurs</div></div></a></div>
 </div>
 <form method="post">{% csrf_token %}
 <table class="table align-middle bg-white border rounded small">

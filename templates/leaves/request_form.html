@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Demande de congé — SIRH ESA{% endblock %}
+{% block content %}
+<h1 class="h3 mb-3">Nouvelle demande</h1>
+<form method="post" enctype="multipart/form-data" class="card card-body" novalidate>{% csrf_token %}
+  {% include "partials/_form.html" %}
+  <p class="small text-muted mt-3 mb-0">Congé payé : préavis de 5 jours ouvrés, solde suffisant. Permission exceptionnelle : justificatif sous 8 jours. Permission de courte durée : au-delà de 2 heures, avec imputation. La demande suit le circuit de validation (vérification RH, avis du responsable, approbation de l'Associé).</p>
+  <div class="mt-3 d-flex gap-2"><button class="btn btn-primary">Soumettre</button><a class="btn btn-outline-secondary" href="{% url 'leaves:request_list' %}">Annuler</a></div>
+</form>
+{% endblock %}

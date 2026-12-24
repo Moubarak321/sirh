@@ -13,16 +13,19 @@
   <nav class="sidebar" aria-label="Navigation principale">
     <a class="brand" href="{% url 'core:dashboard' %}">SIRH ESA<small>Ressources humaines</small></a>
     <a class="nav-item {% if nav == 'dashboard' %}active{% endif %}" href="{% url 'core:dashboard' %}"><i class="bi bi-speedometer2"></i> Tableau de bord</a>
+    <a class="nav-item {% if nav == 'approvals' %}active{% endif %}" href="{% url 'core:approvals' %}"><i class="bi bi-check2-square"></i> À valider</a>
     {% has_module rbac_modules 'entities' as m_entities %}
     {% if m_entities %}
       <div class="group">Organisation</div>
       <a class="nav-item {% if nav == 'entities' %}active{% endif %}" href="{% url 'core:entity_list' %}"><i class="bi bi-building"></i> Entités</a>
       <a class="nav-item {% if nav == 'departments' %}active{% endif %}" href="{% url 'core:department_list' %}"><i class="bi bi-diagram-3"></i> Départements</a>
     {% endif %}
+    {% has_module rbac_modules 'leaves' as m_lea %}
+    {% has_module rbac_modules 'loans' as m_loa %}
     {% has_module rbac_modules 'employees' as m_emp %}
     {% has_module rbac_modules 'clients' as m_cli %}
     {% has_module rbac_modules 'contracts' as m_con %}
-    {% if m_emp or m_cli or m_con %}
+    {% if m_emp or m_cli or m_con or m_lea or m_loa %}
       <div class="group">Personnel</div>
       {% if m_emp %}<a class="nav-item {% if nav == 'employees' %}active{% endif %}" href="{% url 'employees:list' %}"><i class="bi bi-person-vcard"></i> Employés</a>{% endif %}
       {% if m_con %}
@@ -30,6 +33,11 @@
         <a class="nav-item {% if nav == 'assignments' %}active{% endif %}" href="{% url 'contracts:assignment_list' %}"><i class="bi bi-signpost-split"></i> Affectations</a>
         <a class="nav-item {% if nav == 'alerts' %}active{% endif %}" href="{% url 'contracts:alerts' %}"><i class="bi bi-bell"></i> Alertes</a>
       {% endif %}
+      {% if m_lea %}
+        <a class="nav-item {% if nav == 'leaves' %}active{% endif %}" href="{% url 'leaves:request_list' %}"><i class="bi bi-calendar-check"></i> Congés</a>
+        <a class="nav-item {% if nav == 'absences' %}active{% endif %}" href="{% url 'leaves:absence_list' %}"><i class="bi bi-person-dash"></i> Absences</a>
+      {% endif %}
+      {% if m_loa %}<a class="nav-item {% if nav == 'loans' %}active{% endif %}" href="{% url 'loans:list' %}"><i class="bi bi-cash-coin"></i> Prêts et acomptes</a>{% endif %}
       {% if m_cli %}<a class="nav-item {% if nav == 'clients' %}active{% endif %}" href="{% url 'core:client_list' %}"><i class="bi bi-briefcase"></i> Clients</a>{% endif %}
     {% endif %}
     {% has_module rbac_modules 'access' as m_access %}
@@ -38,6 +46,7 @@
     {% if m_access %}
       <a class="nav-item {% if nav == 'users' %}active{% endif %}" href="{% url 'accounts:user_list' %}"><i class="bi bi-people"></i> Utilisateurs</a>
       <a class="nav-item {% if nav == 'roles' %}active{% endif %}" href="{% url 'accounts:role_list' %}"><i class="bi bi-shield-lock"></i> Rôles et permissions</a>
+      <a class="nav-item {% if nav == 'flows' %}active{% endif %}" href="{% url 'core:approval_flows' %}"><i class="bi bi-diagram-2"></i> Circuits de validation</a>
       <a class="nav-item {% if nav == 'parameters' %}active{% endif %}" href="{% url 'core:parameters' %}"><i class="bi bi-sliders"></i> Paramètres</a>
     {% endif %}
     {% if m_audit %}

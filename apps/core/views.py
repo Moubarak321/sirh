@@ -11,7 +11,7 @@ from apps.accounts import rbac
 from apps.accounts.mixins import RbacRequiredMixin
 from apps.accounts.models import User
 
-from . import services
+from . import approvals, services
 from .forms import DepartmentForm, EntityForm
 from .models import Department, Entity
 
@@ -46,6 +46,7 @@ class DashboardView(LoginRequiredMixin, TemplateView):
             user_count=User.objects.filter(is_active=True).count() if rbac.has_perm(u, "access.view") else None,
             entities=entities.order_by("name")[:6],
             alert_counts=self._alert_counts(u),
+            pending_approvals=len(approvals.pending_for(u)),
         )
         return ctx
 
@@ -404,3 +405,71 @@ class ParameterUpdateView(RbacRequiredMixin, View):
         except ValidationError as exc:
             _flash_validation_error(request, exc)
         return redirect("core:parameters")
+
+
+# --- Validations en attente et circuits ---------------------------------------------------------------------------
+
+from apps.accounts.models import Role  # noqa: E402
+
+from . import approvals  # noqa: E402
+from .models import ApprovalDecision, ApprovalFlow, ApprovalRequest  # noqa: E402
+
+
+class PendingApprovalsView(LoginRequiredMixin, TemplateView):
+    """Boîte « À valider » : demandes en attente que l'utilisateur peut décider (ouverte à tout connecté)."""
+
+    template_name = "core/approvals_pending.html"
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        ctx["requests"] = approvals.pending_for(self.request.user)
+        return ctx
+
+
+class ApprovalDecideView(LoginRequiredMixin, View):
+    http_method_names = ["post"]
+
+    def post(self, request, pk):
+        req = get_object_or_404(ApprovalRequest, pk=pk)
+        decision = request.POST.get("decision", "")
+        try:
+            approvals.decide(request.user, req, decision, request.POST.get("comment", ""), data=request.POST)
+        except PermissionDenied:
+            raise
+        except ValidationError as exc:
+            _flash_validation_error(request, exc)
+        else:
+            messages.success(request, "Décision enregistrée.")
+        next_url = request.POST.get("next", "")
+        return redirect(next_url if next_url.startswith("/") and not next_url.startswith("//") else "core:approvals")
+
+
+class ApprovalFlowListView(RbacRequiredMixin, TemplateView):
+    permission_required = "access.view"
+    template_name = "core/approval_flows.html"
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        ctx["flows"] = ApprovalFlow.objects.prefetch_related("steps").filter(entity__isnull=True)
+        ctx["roles"] = Role.objects.all()
+        ctx["can_update"] = rbac.has_perm(self.request.user, "access.update")
+        return ctx
+
+
+class ApprovalStepUpdateView(RbacRequiredMixin, View):
+    permission_required = "access.update"
+    http_method_names = ["post"]
+
+    def post(self, request, pk):
+        from .models import ApprovalStep
+
+        step = get_object_or_404(ApprovalStep, pk=pk)
+        try:
+            services.update_approval_step(
+                request.user, step, role_codes=request.POST.getlist("roles"),
+                include_direct_manager=bool(request.POST.get("manager")), is_active=bool(request.POST.get("active")),
+            )
+            messages.success(request, "Étape enregistrée.")
+        except ValidationError as exc:
+            _flash_validation_error(request, exc)
+        return redirect("core:approval_flows")
